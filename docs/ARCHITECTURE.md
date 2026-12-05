@@ -41,7 +41,7 @@ The frontend reads all of this from `src/lib/basket/deployment.json`, which `yar
 | Leverage | 3x, fixed for every leg |
 | Maintenance margin | 5% of open notional |
 | Liquidator reward | 1% of open notional, capped by remaining equity |
-| Max price age | 120 seconds |
+| Max price age | 300 seconds (raised from 120: Pyth's devnet feeds can go 1–2 minutes between updates) |
 | Faucet cap | 10,000 test USDC per call |
 | Units | USDC and USD prices have 6 decimals; sizes are token units with 6 decimals |
 
@@ -99,11 +99,13 @@ The program reads Pyth `PriceUpdateV2` accounts directly (no Pyth SDK, to avoid 
 1. The account is owned by the Pyth receiver program `rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ`
 2. The account type and that the price is **fully verified**
 3. The feed ID matches the market
-4. The price is positive and at most 120 seconds old
+4. The price is positive and at most 300 seconds old (`config.max_price_age`)
 
 ## Keeper bot
 
 `anchor/keeper/keeper.ts` checks every open basket every 3 seconds. It recomputes health with `basketMath.ts` and calls `liquidate` or `execute_trigger` when needed. Both instructions re-check everything on-chain, so a wrong local guess simply fails.
+
+When the keeper runs with the admin wallet, it also re-posts each demo market's current price (`set_mock_price`) once it is half as old as `max_price_age`, so SOL-D and ETH-D stay tradeable between scripted moves. Disable with `KEEPER_REFRESH_DEMO=0`.
 
 ## Code map
 

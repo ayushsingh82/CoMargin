@@ -63,7 +63,8 @@ The terminal's program client is in `src/lib/chain/`:
 
 Devnet notes:
 
-- The program rejects prices older than 2 minutes. SOL-D and ETH-D only move when the admin runs `yarn price`, so push a price right before trading them. Until then the terminal shows **Demo price paused**.
+- The program rejects prices older than 5 minutes. SOL-D and ETH-D only move when the admin pushes a price; **`yarn keeper` (run with the admin wallet) re-posts their current price every ~2.5 minutes**, so they stay tradeable while it runs. Without the keeper, the terminal shows **Demo price paused**.
+- **Known issue:** Pyth's devnet ETH feed sometimes stops updating (it was ~2 hours stale on 5 Dec). Baskets with ETH then fail with a stale-price message; use SOL + BTC or the demo markets.
 - Pyth's devnet ETH feed sometimes goes several minutes without an update (BTC less often). The order button then says which oracle it is waiting for.
 - Every transaction is simulated before the wallet opens, so program errors show as plain messages instead of failed transactions.
 
@@ -124,7 +125,7 @@ The program keypair (`target/deploy/basket-keypair.json`) is not in git. Keep a 
 
 ## Demo script
 
-Demo prices go stale after 2 minutes, so run `yarn price SOL-D 100` and `yarn price ETH-D 2000` right before step 1.
+Keep `yarn keeper` running during the demo: it keeps demo prices fresh and performs the liquidation in step 4.
 
 1. In `/app`, connect a devnet wallet, click **Get 1,000 test USDC** in the wallet menu and open a long basket: $50 SOL-D + $50 ETH-D.
 2. `yarn price SOL-D 140`: the SOL-D leg is up 40%, and ETH-D's liquidation price drops to near zero.
