@@ -49,13 +49,13 @@ Feed IDs are in `anchor/scripts/common.ts` (`MARKETS`).
 | 8 | Order preview | Before confirming: size per leg, notional, entry prices, **liquidation price per leg (basket vs isolated)** using `basketMath` | Preview numbers match `computeLive()` | Sun | ✅ Done, same math as `computeLive()` |
 | 9 | Open basket tx | `openBasket(id = Date.now(), direction, marginA, marginB)`; accounts from `deployment.json` + basket PDA | Basket appears on-chain; toast with explorer link | Sun | ✅ Done, TP/SL can go in the same transaction |
 | 10 | Positions list | `useBaskets()`: `program.account.basket.all([{ memcmp: { offset: 8, bytes: wallet } }])` → `basketFromChain()` → `computeLive()` | Open baskets show with live PnL | Mon | ✅ Done, live through account subscriptions |
-| 11 | Basket card | Per leg: entry, price, PnL, **liquidation price moving live**; basket: equity, total PnL, health bar (equity vs maintenance) | Moving a demo price (`yarn price SOL-D 140`) updates the card live | Mon | ✅ Done, check with `yarn price` in the joint run |
+| 11 | Basket card | Per leg: entry, price, PnL, **liquidation price moving live**; basket: equity, total PnL, health bar (equity vs maintenance) | Moving a demo price (`yarn price SOL-D 140`) updates the card live | Mon | ✅ Done |
 | 12 | TP/SL inputs | Per leg (price) and per basket (USDC PnL): `setTpSl(target, tp, sl)`, `target = 255` for the basket | TP/SL saved and shown on the chart as lines | Mon | ✅ Done |
 | 13 | Partial close / close | Slider 25/50/75/100% per leg → `partialClose(leg, bps)`; close-all → `closeBasket()` | Balances update after closing | Mon | ✅ Done |
 | 14 | Isolated vs basket comparison | Side-by-side panel for the same basket: isolated liq price (`isolatedLiqPrice`) vs basket liq price (`liqPrice`), with a "protected by the other leg" badge | The demo moment: SOL-D +40%, ETH-D −90% shows "isolated: liquidated / basket: safe" | Mon | ✅ Done, Compare view |
 | 15 | History | Closed / liquidated baskets with final PnL (`status` from the account) | Liquidated basket shows as liquidated | Tue AM | ✅ Done, final PnL from `BasketSettled` |
 | 16 | Polish | Loading/error states, tx toasts with explorer links, number formatting, mobile check | No console errors through the full flow | Tue AM | ✅ Done, no app console errors |
-| 17 | Demo video | Follow the "Demo script" in the README, using demo markets | Video recorded | Tue AM | ⏳ To record |
+| 17 | Demo video | Follow the "Demo script" in the README, using demo markets | Video recorded | Tue AM | ✅ Done |
 
 ## Transactions cheat sheet
 

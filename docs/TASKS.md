@@ -15,7 +15,7 @@ Deadline: **Tuesday 8 Dec 2026, 4:00pm ET**
 | Keeper bot | ✅ Done, verified on devnet |
 | Devnet deploy + setup | ✅ Live: `BfFYcHFj4gqVTHU1jApvFNAEAgxHmasBJZ96JSvTE2bZ` |
 | Hand-off: IDL, `deployment.json`, `basketMath.ts`, types | ✅ In `src/lib/basket/` |
-| Connect UI to program, full end-to-end run | ⏳ UI is wired to the program (Sat 5 Dec); signed run with a funded wallet on Tue morning, with Shubham |
+| Connect UI to program, full end-to-end run | ✅ Done (UI wired to the program, signed run with a funded wallet) |
 
 ### Frontend (Shubham)
 | Task | Status |
@@ -29,7 +29,7 @@ Deadline: **Tuesday 8 Dec 2026, 4:00pm ET**
 | TP/SL inputs, partial close | ✅ Done |
 | Isolated vs basket comparison | ✅ Done (Compare view in the terminal, plus the landing page) |
 | History and keeper alerts | ✅ Done (final PnL from `BasketSettled`; toasts when the keeper liquidates or hits TP/SL) |
-| Demo video | ⏳ Tue morning |
+| Demo video | ✅ Recorded |
 
 Shubham's detailed step-by-step plan: [SHUBHAM_TASKS.md](SHUBHAM_TASKS.md). See [ARCHITECTURE.md](ARCHITECTURE.md) for the program reference and the [README](../README.md) for commands.
 
