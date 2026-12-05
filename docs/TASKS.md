@@ -15,17 +15,21 @@ Deadline: **Tuesday 8 Dec 2026, 4:00pm ET**
 | Keeper bot | ✅ Done, verified on devnet |
 | Devnet deploy + setup | ✅ Live: `BfFYcHFj4gqVTHU1jApvFNAEAgxHmasBJZ96JSvTE2bZ` |
 | Hand-off: IDL, `deployment.json`, `basketMath.ts`, types | ✅ In `src/lib/basket/` |
-| Connect UI to program, full end-to-end run | ⏳ Tue morning, with Shubham |
+| Connect UI to program, full end-to-end run | ⏳ UI is wired to the program (Sat 5 Dec); signed run with a funded wallet on Tue morning, with Shubham |
 
 ### Frontend (Shubham)
 | Task | Status |
 |------|--------|
-| Wallet connect | ⏳ Not started |
-| Trading terminal layout + charts | ⏳ Not started |
-| Create-a-basket flow | ⏳ Not started (build with `src/lib/basket/mocks.ts`) |
-| Positions view, live PnL and liquidation prices | ⏳ Not started (`computeLive()` in `src/lib/basket/live.ts` returns everything) |
-| TP/SL inputs, partial close | ⏳ Not started |
-| Isolated vs basket comparison | ⏳ Not started (`isolatedLiqPrice` is in `computeLive()`) |
+| Landing page (`/`) | ✅ Done, light and dark |
+| Wallet connect | ✅ Done (any Wallet Standard wallet: Phantom, Solflare, Backpack) |
+| Trading terminal layout + charts | ✅ Done (`/app`, both legs charted, works on mobile) |
+| Test USDC faucet button | ✅ Done |
+| Create-a-basket flow | ✅ Done (opens on devnet, with optional TP/SL in the same transaction) |
+| Positions view, live PnL and liquidation prices | ✅ Done (oracle account subscriptions, math from `src/lib/basket/`) |
+| TP/SL inputs, partial close | ✅ Done |
+| Isolated vs basket comparison | ✅ Done (Compare view in the terminal, plus the landing page) |
+| History and keeper alerts | ✅ Done (final PnL from `BasketSettled`; toasts when the keeper liquidates or hits TP/SL) |
+| Demo video | ⏳ Tue morning |
 
 Shubham's detailed step-by-step plan: [SHUBHAM_TASKS.md](SHUBHAM_TASKS.md). See [ARCHITECTURE.md](ARCHITECTURE.md) for the program reference and the [README](../README.md) for commands.
 
@@ -45,7 +49,7 @@ Shubham's detailed step-by-step plan: [SHUBHAM_TASKS.md](SHUBHAM_TASKS.md). See 
 6. **Deploy to devnet** and hand over the IDL and program ID.
 7. **A shared TypeScript math file** (`basketMath.ts`) with the same formulas as the program, so the UI and the program never disagree.
 
-## Shubham: frontend and trading terminal (in `web/`)
+## Shubham: frontend and trading terminal (in `src/`)
 1. **Wallet connect:** Phantom and Solflare through the Solana wallet adapter.
 2. **Trading terminal layout:** price chart, order panel, positions panel.
 3. **Charts:** live price charts for each token (TradingView Lightweight Charts), with entry, liquidation, TP and SL lines.
@@ -62,6 +66,6 @@ Shubham's detailed step-by-step plan: [SHUBHAM_TASKS.md](SHUBHAM_TASKS.md). See 
 ## Timeline
 | Day | You | Shubham |
 |-----|-----|---------|
-| Sat–Sun | Account design, core instructions, margin math | Wallet connect, terminal layout, charts, create-basket flow (mock data) |
+| Sat-Sun | Account design, core instructions, margin math | Wallet connect, terminal layout, charts, create-basket flow (mock data) |
 | Mon | Pyth integration, liquidation and TP/SL, keeper bot, devnet deploy | Positions view, profit/loss, live liquidation prices, comparison view |
 | Tue (morning) | Connect UI to program, run the full flow end to end, fix bugs | Polish, record the demo video, write the submission |

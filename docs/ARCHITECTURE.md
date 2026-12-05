@@ -55,7 +55,7 @@ The frontend reads all of this from `src/lib/basket/deployment.json`, which `yar
 | `Market` | `["market", index]` | symbol, oracle kind (Pyth / Mock), price account, Pyth feed ID, open interest |
 | `MockOracle` | `["mock", market]` | Admin-set price for demo markets |
 | `Basket` | `["basket", owner, id (u64 LE)]` | owner, direction, status, leverage, deposit, collateral, 2 legs, basket TP/SL |
-| `Leg` (inside `Basket`) | — | market, size, entry price, margin, TP/SL prices, open flag |
+| `Leg` (inside `Basket`) | - | market, size, entry price, margin, TP/SL prices, open flag |
 
 ## Instructions
 
@@ -70,7 +70,7 @@ The frontend reads all of this from `src/lib/basket/deployment.json`, which `yar
 | `faucet` | Anyone | Mints up to 10,000 test USDC (creates the token account if needed) |
 | `open_basket(id, direction, margin_a, margin_b)` | Trader | Deposits margin, opens both legs at the oracle price; each leg's size = margin × 3 ÷ price |
 | `set_tp_sl(target, tp, sl)` | Trader | `target` = leg index (prices) or `255` for the whole basket (PnL in USDC). `0` clears |
-| `partial_close(leg, bps)` | Trader | Closes 1–10,000 bps of a leg; PnL stays in the basket. Closing the last leg settles it |
+| `partial_close(leg, bps)` | Trader | Closes 1-10,000 bps of a leg; PnL stays in the basket. Closing the last leg settles it |
 | `close_basket` | Trader | Closes all legs and pays out equity (0 if negative) |
 | `liquidate` | Anyone (keeper) | If equity < maintenance: closes everything, pays the keeper its reward, rest stays in the vault |
 | `execute_trigger` | Anyone (keeper) | Executes any hit TP/SL: basket-level closes everything, leg-level closes that leg |
@@ -117,3 +117,5 @@ The program reads Pyth `PriceUpdateV2` accounts directly (no Pyth SDK, to avoid 
 | `anchor/scripts/` | `setup.ts`, `smoke.ts`, `price.ts`, `common.ts` |
 | `anchor/keeper/keeper.ts` | Keeper bot |
 | `src/lib/basket/` | Frontend: `types.ts`, `basketMath.ts`, `live.ts`, `fromChain.ts`, `mocks.ts`, `idl/`, `deployment.json` |
+| `src/lib/chain/` | Terminal's program client: `deployment.ts`, `client.ts` (transactions, decoding, events), `store.ts` |
+| `src/components/terminal/` | Trading terminal (`/app`); `chain-sync.tsx` keeps chain state fresh, `use-account.ts` switches between wallet and demo account |
