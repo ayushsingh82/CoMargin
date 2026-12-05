@@ -7,6 +7,7 @@
   "vault": "7rTuUbwjf6U2zaaEfNQxg8Leh9F2YctrsygKmsG4qBct",
   "leverage": 3,
   "mmrBps": 500,
+  "maxPriceAge": 300,
   "markets": [
     {
       "index": 0,

@@ -19,7 +19,8 @@ export const USDC_MINT = new PublicKey(deployment.usdcMint);
 export const VAULT = new PublicKey(deployment.vault);
 export const LEVERAGE = deployment.leverage;
 export const MMR_BPS = deployment.mmrBps;
-export const MAX_PRICE_AGE = 120;
+/** Seconds an oracle price stays usable on-chain (config.max_price_age), written by `yarn setup`. */
+export const MAX_PRICE_AGE: number = (deployment as { maxPriceAge?: number }).maxPriceAge ?? 120;
 export const BASKET_TARGET = 255;
 export const FAUCET_AMOUNT = 1_000;
 

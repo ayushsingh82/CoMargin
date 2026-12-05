@@ -25,7 +25,7 @@ async function main() {
   // 1. config
   if (!(await connection.getAccountInfo(p.config))) {
     await program.methods
-      .initialize({ leverage: 3, mmrBps: 500, liqRewardBps: 100, maxPriceAge: 120, faucetCap: new BN(10_000 * USD) })
+      .initialize({ leverage: 3, mmrBps: 500, liqRewardBps: 100, maxPriceAge: 300, faucetCap: new BN(10_000 * USD) })
       .accountsPartial({ admin: wallet.publicKey, config: p.config, usdcMint: p.usdcMint, vault: p.vault })
       .rpc();
     console.log("✓ initialized config, USDC mint, vault");
@@ -33,10 +33,11 @@ async function main() {
     console.log("· config exists");
   }
 
-  // Price age limit: 120s on devnet. Local validators with cloned (frozen) Pyth
-  // accounts need a larger value, e.g. MAX_PRICE_AGE=86400.
+  // Price age limit: 300s on devnet (Pyth's devnet feeds can go 1-2 min between
+  // updates). Local validators with cloned (frozen) Pyth accounts need a larger
+  // value, e.g. MAX_PRICE_AGE=86400.
   let config = await program.account.config.fetch(p.config);
-  const maxPriceAge = Number(process.env.MAX_PRICE_AGE ?? 120);
+  const maxPriceAge = Number(process.env.MAX_PRICE_AGE ?? 300);
   if (config.maxPriceAge !== maxPriceAge) {
     await program.methods
       .updateConfig({
@@ -104,6 +105,7 @@ async function main() {
     vault: p.vault.toBase58(),
     leverage: config.leverage,
     mmrBps: config.mmrBps,
+    maxPriceAge: config.maxPriceAge,
     markets,
   };
   const path = join(__dirname, "../../src/lib/basket/deployment.json");
