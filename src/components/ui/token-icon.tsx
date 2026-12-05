@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { TOKEN_MAP } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +12,35 @@ export function TokenIcon({
   className?: string;
 }) {
   const token = TOKEN_MAP[symbol];
+  if (token?.logo) {
+    const demo = token.group === "Demo markets";
+    const badge = Math.max(8, Math.round(size * 0.42));
+    return (
+      <span
+        aria-hidden
+        className={cn("relative inline-block shrink-0", className)}
+        style={{ width: size, height: size }}
+      >
+        <Image
+          src={token.logo}
+          alt=""
+          width={size}
+          height={size}
+          unoptimized
+          draggable={false}
+          className="size-full rounded-full object-cover shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)]"
+        />
+        {demo && (
+          <span
+            className="absolute -right-0.5 -bottom-0.5 grid place-items-center rounded-full bg-foreground font-bold leading-none text-background ring-1 ring-surface"
+            style={{ width: badge, height: badge, fontSize: Math.max(6, Math.round(badge * 0.62)) }}
+          >
+            D
+          </span>
+        )}
+      </span>
+    );
+  }
   return (
     <span
       aria-hidden

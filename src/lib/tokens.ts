@@ -8,6 +8,8 @@ export type Token = {
   coinbase?: string;
   color: string;
   ink: string;
+  /** Official logo in /public/tokens (demo markets reuse their token's logo). */
+  logo?: string;
 };
 
 export const TOKENS: Token[] = [
@@ -19,6 +21,7 @@ export const TOKENS: Token[] = [
     coinbase: "SOL-USD",
     color: "linear-gradient(135deg, #9945ff 0%, #19fb9b 100%)",
     ink: "#ffffff",
+    logo: "/tokens/sol.png",
   },
   {
     symbol: "BTC",
@@ -28,6 +31,7 @@ export const TOKENS: Token[] = [
     coinbase: "BTC-USD",
     color: "#f7931a",
     ink: "#ffffff",
+    logo: "/tokens/btc.svg",
   },
   {
     symbol: "ETH",
@@ -37,6 +41,7 @@ export const TOKENS: Token[] = [
     coinbase: "ETH-USD",
     color: "#627eea",
     ink: "#ffffff",
+    logo: "/tokens/eth.svg",
   },
   {
     symbol: "SOL-D",
@@ -44,6 +49,7 @@ export const TOKENS: Token[] = [
     group: "Demo markets",
     color: "linear-gradient(135deg, #9945ff 0%, #19fb9b 100%)",
     ink: "#ffffff",
+    logo: "/tokens/sol.png",
   },
   {
     symbol: "ETH-D",
@@ -51,6 +57,7 @@ export const TOKENS: Token[] = [
     group: "Demo markets",
     color: "#627eea",
     ink: "#ffffff",
+    logo: "/tokens/eth.svg",
   },
 ];
 

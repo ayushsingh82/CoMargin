@@ -22,6 +22,7 @@ import { useChain } from "@/lib/chain/store";
 import { formatPct, formatPrice, priceDecimals } from "@/lib/format";
 import { fetchCandles, type Candle } from "@/lib/market/feeds";
 import { useMarket } from "@/lib/market/store";
+import { site } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 export type LineTone = "long" | "short" | "warning" | "muted" | "primary";
@@ -108,6 +109,8 @@ export function PriceChart({
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
         fontSize: 11,
+        // No TradingView logo on the chart; attribution is the text link rendered below.
+        attributionLogo: false,
       },
       grid: { vertLines: { visible: false } },
       crosshair: { mode: CrosshairMode.Normal },
@@ -306,6 +309,14 @@ export function PriceChart({
   return (
     <div className={cn("relative min-h-0", className)}>
       <div ref={containerRef} className="absolute inset-0" />
+      <a
+        href={site.tradingView}
+        target="_blank"
+        rel="noreferrer"
+        className="absolute bottom-8 left-3 z-10 font-mono text-[9px] text-muted-foreground/60 hover:text-muted-foreground"
+      >
+        Charts by TradingView
+      </a>
       {hover && (
         <div className="pointer-events-none absolute left-3 top-1 z-10 flex gap-2.5 font-mono text-[10px] text-muted-foreground">
           <span>O <span className="text-foreground">{formatPrice(hover.open)}</span></span>

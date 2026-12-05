@@ -7,6 +7,7 @@ export const site = {
   rareui: "https://rareui.com",
   pyth: "https://pyth.network",
   lightweightCharts: "https://www.tradingview.com/lightweight-charts/",
+  tradingView: "https://www.tradingview.com",
   explorer: "https://explorer.solana.com",
   cluster: "devnet",
 } as const;
