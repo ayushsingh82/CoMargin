@@ -55,7 +55,7 @@ Feed IDs are in `anchor/scripts/common.ts` (`MARKETS`).
 | 14 | Isolated vs basket comparison | Side-by-side panel for the same basket: isolated liq price (`isolatedLiqPrice`) vs basket liq price (`liqPrice`), with a "protected by the other leg" badge | The demo moment: SOL-D +40%, ETH-D −90% shows "isolated: liquidated / basket: safe" | Mon | ✅ Done, Compare view |
 | 15 | History | Closed / liquidated baskets with final PnL (`status` from the account) | Liquidated basket shows as liquidated | Tue AM | ✅ Done, final PnL from `BasketSettled` |
 | 16 | Polish | Loading/error states, tx toasts with explorer links, number formatting, mobile check | No console errors through the full flow | Tue AM | ✅ Done, no app console errors |
-| 17 | Demo video | Follow the "Demo script" in the README, using demo markets | Video recorded | Tue AM | ✅ Done |
+| 17 | Demo video | Follow the "Demo script" in the README, using demo markets | Video recorded | Tue AM | ⚠️ Reported done, not reviewed. Re-record with a real devnet wallet (see [SHUBHAM_REVIEW.md](SHUBHAM_REVIEW.md)) |
 
 ## Transactions cheat sheet
 
