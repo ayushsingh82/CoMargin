@@ -23,6 +23,7 @@ import {
   CONFIG,
   MARKETS,
   MARKET_BY_ADDRESS,
+  MAX_PRICE_AGE,
   PROGRAM_ID,
   RPC_URL,
   USDC_MINT,
@@ -302,9 +303,17 @@ function customCode(error: unknown): number | null {
 }
 
 export function staleMessage(stale: StaleMarket[]) {
+  const limit = MAX_PRICE_AGE >= 120 ? `${Math.round(MAX_PRICE_AGE / 60)} minutes` : `${MAX_PRICE_AGE} seconds`;
   const demo = stale.filter((market) => market.demo).map((market) => market.symbol);
-  if (demo.length === 0) return FRIENDLY.StalePrice;
-  return `${demo.join(" and ")} ${demo.length > 1 ? "prices are" : "price is"} more than 2 minutes old. Demo markets only move when the team pushes a new price, so trading pauses until the next update.`;
+  const pyth = stale.filter((market) => !market.demo).map((market) => market.symbol);
+  const verb = (names: string[]) => `${names.join(" and ")} ${names.length > 1 ? "prices are" : "price is"}`;
+  if (pyth.length > 0) {
+    return `${verb(pyth)} more than ${limit} old on Pyth devnet. Devnet feeds sometimes pause; pick another market or try again later.`;
+  }
+  if (demo.length > 0) {
+    return `${verb(demo)} more than ${limit} old. Demo markets only move when the team pushes a new price, so trading pauses until the next update.`;
+  }
+  return FRIENDLY.StalePrice;
 }
 
 export function explainError(error: unknown, logs: string[], stale: StaleMarket[] = []): string {
