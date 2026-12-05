@@ -1,36 +1,54 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Basket web app
 
-## Getting Started
+The frontend for Basket: basket margin perps on Solana. It has two routes:
 
-First, run the development server:
+- `/` is the landing page. It explains isolated, cross and basket margin, and has an interactive comparison of isolated and basket margin.
+- `/app` is the trading terminal: wallet connect, live charts for both legs, the create basket flow, open positions with live per-leg liquidation prices, TP/SL, partial close and the history of every action.
+
+Orders are simulated in the browser with a simulated USDC balance until the Anchor program is deployed. Prices are live.
+
+## Run it
 
 ```bash
+cd web
+npm install
+cp .env.example .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Where | What it does |
+| --- | --- | --- |
+| `PYTH_API_KEY` | Server only | Streams Pyth prices through `/api/pyth/stream`. Without it, the terminal uses Coinbase's public feed and says so in the header. |
+| `PYTH_HERMES_URL` | Server only | Hermes endpoint. Defaults to `https://hermes.pyth.network`. |
+| `NEXT_PUBLIC_SOLANA_RPC_URL` | Browser | Solana RPC for the wallet adapter. Defaults to public devnet. |
 
-## Learn More
+Pyth's public Hermes endpoint now needs an API key, so the key stays on the server and the browser never sees it.
 
-To learn more about Next.js, take a look at the following resources:
+## How it fits together
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `src/lib/basketMath.ts`: margin math. Basket equity, maintenance margin, margin ratio, per-leg liquidation prices for basket and isolated margin.
+- `src/lib/market/`: price feeds (Pyth through the server route, Coinbase fallback), 24h stats and candles, in a small zustand store that batches updates every 250 ms.
+- `src/lib/trade/`: the simulated account (balance, baskets, activity) persisted to localStorage, and the order draft.
+- `src/components/terminal/`: the terminal. `keeper.tsx` checks every basket on each price update and fires liquidations and TP/SL, like the on-chain keeper will.
+- `src/components/landing/`: the landing page sections.
+- `src/components/rareui/`: components adapted from Rare UI.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+When the program is live, the store actions in `src/lib/trade/store.ts` are the place to swap in real transactions.
 
-## Deploy on Vercel
+## Checks
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+npx tsc --noEmit
+npm run lint
+npm run build
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Credits
+
+- UI components adapted from [Rare UI](https://rareui.com), under the license in `src/components/rareui/LICENSE`.
+- Charts by [TradingView Lightweight Charts](https://www.tradingview.com/lightweight-charts/).
+- Prices from [Pyth Network](https://pyth.network), with Coinbase's public market data as a fallback.
