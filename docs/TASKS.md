@@ -2,6 +2,33 @@
 
 Deadline: **Tuesday 8 Dec 2026, 4:00pm ET**
 
+## Progress (updated Sat 5 Dec)
+
+### Program and backend (You)
+| Task | Status |
+|------|--------|
+| Account design (`Config`, `Market`, `MockOracle`, `Basket`, `Leg`) | ✅ Done |
+| Instructions: `open_basket`, `set_tp_sl`, `partial_close`, `close_basket`, `liquidate`, `execute_trigger` + admin/faucet | ✅ Done (`create_basket` and `deposit_margin` merged into `open_basket`) |
+| Basket margin math + unit tests | ✅ Done |
+| Pyth price reading (SOL, ETH, BTC) | ✅ Done |
+| Integration tests (11, incl. real Pyth prices) | ✅ Passing |
+| Keeper bot | ✅ Done, verified on devnet |
+| Devnet deploy + setup | ✅ Live: `BfFYcHFj4gqVTHU1jApvFNAEAgxHmasBJZ96JSvTE2bZ` |
+| Hand-off: IDL, `deployment.json`, `basketMath.ts`, types | ✅ In `src/lib/basket/` |
+| Connect UI to program, full end-to-end run | ⏳ Tue morning, with Shubham |
+
+### Frontend (Shubham)
+| Task | Status |
+|------|--------|
+| Wallet connect | ⏳ Not started |
+| Trading terminal layout + charts | ⏳ Not started |
+| Create-a-basket flow | ⏳ Not started (build with `src/lib/basket/mocks.ts`) |
+| Positions view, live PnL and liquidation prices | ⏳ Not started (`computeLive()` in `src/lib/basket/live.ts` returns everything) |
+| TP/SL inputs, partial close | ⏳ Not started |
+| Isolated vs basket comparison | ⏳ Not started (`isolatedLiqPrice` is in `computeLive()`) |
+
+Shubham's detailed step-by-step plan: [SHUBHAM_TASKS.md](SHUBHAM_TASKS.md). See [ARCHITECTURE.md](ARCHITECTURE.md) for the program reference and the [README](../README.md) for commands.
+
 ## You: program architecture and backend
 1. **Basket account design:** owner, total margin, leverage (3x), direction, the 2 legs (token, entry price, size, margin share), TP/SL per leg and for the whole basket.
 2. **Instructions:**
@@ -13,7 +40,7 @@ Deadline: **Tuesday 8 Dec 2026, 4:00pm ET**
    - `close_basket`
    - `liquidate`
 3. **Basket margin math:** combined balance, maintenance check, liquidation price for each leg.
-4. **Price feeds:** Pyth for AVAX and LINK (or whichever pair we choose).
+4. **Price feeds:** Pyth for SOL and ETH (AVAX/LINK devnet feeds are stale).
 5. **Keeper bot:** watches baskets and triggers liquidations and TP/SL.
 6. **Deploy to devnet** and hand over the IDL and program ID.
 7. **A shared TypeScript math file** (`basketMath.ts`) with the same formulas as the program, so the UI and the program never disagree.
