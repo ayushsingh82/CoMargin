@@ -55,7 +55,7 @@ These are kept fixed to keep it simple:
 
 - **Fixed leverage: 3x** for every leg
 - **Same direction across the basket:** all legs long or all legs short
-- **2 tokens per basket** (for example AVAX + LINK)
+- **2 tokens per basket.** The devnet demo uses **SOL + ETH** (live Pyth prices), plus admin-priced **SOL-D + ETH-D** markets for scripted price moves
 - The user chooses how to split margin between the legs
 - **TP / SL on each leg**
 - **TP / SL on the whole basket**, based on combined PnL
@@ -78,15 +78,22 @@ These are kept fixed to keep it simple:
 - Pyth price feeds update quickly enough for live per-leg liquidation prices
 - The basket is an on-chain account that anyone can inspect, so its margin state is transparent
 
-## Open Decisions
+## Decisions
 
-- **How to build it:** to decide later (see the options below)
-- Maintenance margin rate (5% assumed above)
-- Which token pairs the demo will use
+| Question | Decision | Why |
+|----------|----------|-----|
+| How to build it | **Option 1: our own Anchor program on devnet** | Solana-native, fully in our control |
+| Who takes the other side of a trade | A house vault that fills every trade at the Pyth oracle price | Same model as Jupiter Perps and GMX |
+| Maintenance margin | **5%** of open notional | Matches the examples above |
+| Liquidator reward | 1% of open notional, capped by remaining equity | Pays keepers to act |
+| Demo pair | **SOL + ETH** | Devnet Pyth prices for AVAX and LINK were last updated ~100 days ago; SOL, ETH and BTC update every ~30s |
+| Collateral | Our own devnet test USDC with a faucet | No outside dependencies |
 
-## Build Options (decide later)
+AVAX + LINK remain good examples for explaining the idea, and any Pyth market can be added later with `add_pyth_market`.
 
-### Option 1: Our own Anchor program on devnet (recommended)
+## Build Options (decided: Option 1)
+
+### Option 1: Our own Anchor program on devnet ✅ chosen
 - **How it works:** A program holds a basket account with the legs. It reads prices from Pyth price feeds and does the combined margin and liquidation math on-chain. A keeper bot handles liquidations and TP/SL.
 - **Pros:** Clearly Solana-native and fully in our control. Fits the "something new" pitch.
 - **Cons:** Trades against prices with no real order book behind them.
