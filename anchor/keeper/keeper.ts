@@ -5,9 +5,15 @@
  * Both instructions are permissionless; the program re-checks everything on-chain,
  * so a wrong local guess just fails harmlessly.
  *
+ *
+ * If the keeper wallet is the protocol admin, it also re-posts each demo (mock)
+ * market's current price once it is half as old as max_price_age, so demo
+ * markets never go stale between scripted moves. Disable with KEEPER_REFRESH_DEMO=0.
+ *
  * Run: yarn keeper            (loop every KEEPER_INTERVAL_MS, default 3000)
  *      yarn keeper --once     (single pass, for testing)
  */
+import { BN } from "@coral-xyz/anchor";
 import { PublicKey } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync, getOrCreateAssociatedTokenAccount } from "@solana/spl-token";
 import { health, legPnl, type Direction, type LegView } from "../../src/lib/basket/basketMath";
@@ -15,6 +21,7 @@ import { loadProgram, pdas, readPrice, RPC_URL, symbolOf } from "../scripts/comm
 
 const INTERVAL = Number(process.env.KEEPER_INTERVAL_MS ?? 3000);
 const ONCE = process.argv.includes("--once");
+const REFRESH_DEMO = process.env.KEEPER_REFRESH_DEMO !== "0";
 
 const { program, wallet, connection } = loadProgram();
 const p = pdas(program.programId);
@@ -107,15 +114,40 @@ async function pass() {
   return baskets.length;
 }
 
+/** Re-post demo market prices before they go stale. Only works when the keeper is the admin. */
+async function refreshDemoPrices() {
+  const config = await program.account.config.fetch(p.config);
+  if (!REFRESH_DEMO || !config.admin.equals(wallet.publicKey)) return;
+  const now = Math.floor(Date.now() / 1000);
+  for (let i = 0; i < config.marketCount; i++) {
+    const m = await market(p.market(i));
+    if (!("mock" in m.oracleKind)) continue;
+    const mock = await program.account.mockOracle.fetch(m.oracle);
+    const age = now - mock.publishTime.toNumber();
+    if (age < config.maxPriceAge / 2) continue;
+    try {
+      await program.methods
+        .setMockPrice(new BN(mock.price.toString()))
+        .accountsPartial({ admin: wallet.publicKey, config: p.config, mockOracle: m.oracle })
+        .rpc();
+      log(`refreshed ${symbolOf(m.symbol)} at $${(mock.price.toNumber() / 1e6).toFixed(2)} (was ${age}s old)`);
+    } catch (e) {
+      log(`  ✗ refresh ${symbolOf(m.symbol)}: ${(e as Error).message.split("\n")[0]}`);
+    }
+  }
+}
+
 async function main() {
   log(`keeper ${wallet.publicKey.toBase58()} on ${RPC_URL}`);
   keeperUsdc = (await getOrCreateAssociatedTokenAccount(connection, wallet, p.usdcMint, wallet.publicKey)).address;
   if (ONCE) {
+    await refreshDemoPrices();
     log(`checked ${await pass()} open baskets`);
     return;
   }
   for (;;) {
     try {
+      await refreshDemoPrices();
       await pass();
     } catch (e) {
       log("pass failed:", (e as Error).message);
