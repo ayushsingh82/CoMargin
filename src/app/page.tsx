@@ -11,7 +11,7 @@ import { Showcase } from "@/components/landing/showcase";
 
 export default function Home() {
   return (
-    <div id="top" className="font-display">
+    <div id="top" className="overflow-x-clip font-display">
       <LandingNav />
       <main>
         <Hero />

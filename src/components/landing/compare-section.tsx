@@ -24,7 +24,7 @@ export function CompareSection() {
       <div className="relative">
         <div
           aria-hidden
-          className="absolute -inset-x-10 -inset-y-6 -z-10 rounded-[48px] bg-[radial-gradient(50%_60%_at_20%_40%,color-mix(in_oklab,var(--leg-a)_16%,transparent),transparent),radial-gradient(50%_60%_at_80%_60%,color-mix(in_oklab,var(--leg-b)_14%,transparent),transparent)] blur-2xl"
+          className="absolute -inset-y-6 inset-x-0 -z-10 rounded-[48px] md:-inset-x-10 bg-[radial-gradient(50%_60%_at_20%_40%,color-mix(in_oklab,var(--leg-a)_16%,transparent),transparent),radial-gradient(50%_60%_at_80%_60%,color-mix(in_oklab,var(--leg-b)_14%,transparent),transparent)] blur-2xl"
         />
         <div className="glass rounded-[28px] p-2 md:p-3">
           <ScenarioCompare side="long" legs={legs} presets={presets} initialMoves={[0, -0.4]} />
