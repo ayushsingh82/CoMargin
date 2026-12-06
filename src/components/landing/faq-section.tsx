@@ -20,7 +20,7 @@ const items: FaqItem[] = [
     id: "moving",
     question: "Why do the liquidation prices keep moving?",
     answer:
-      "Each leg’s liquidation price assumes the other legs stay where they are. When AVAX gains, its profit becomes extra margin, so LINK’s liquidation price moves further away.",
+      "Each leg’s liquidation price assumes the other legs stay where they are. When SOL gains, its profit becomes extra margin, so ETH’s liquidation price moves further away.",
   },
   {
     id: "tradeoff",
@@ -48,7 +48,7 @@ export function FaqSection() {
       items={items}
       defaultValue="what"
       avatar={<LogoMark className="size-5" />}
-      className="max-w-2xl"
+      className="mx-auto max-w-2xl"
     />
   );
 }

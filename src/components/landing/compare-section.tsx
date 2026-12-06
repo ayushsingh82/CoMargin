@@ -3,14 +3,14 @@ import { LEVERAGE, MMR } from "@/lib/basketMath";
 import { Section } from "./section";
 
 const legs = [
-  { symbol: "AVAX", entry: 20, margin: 50 },
-  { symbol: "LINK", entry: 10, margin: 50 },
+  { symbol: "SOL", entry: 100, margin: 50 },
+  { symbol: "ETH", entry: 2000, margin: 50 },
 ].map((leg) => ({ ...leg, size: (leg.margin * LEVERAGE) / leg.entry }));
 
 const presets: ScenarioPreset[] = [
-  { label: "LINK -40%", moves: [0, -0.4] },
-  { label: "AVAX +40%, LINK -70%", moves: [0.4, -0.7] },
-  { label: "LINK -65%", moves: [0, -0.65] },
+  { label: "ETH -40%", moves: [0, -0.4] },
+  { label: "SOL +40%, ETH -70%", moves: [0.4, -0.7] },
+  { label: "ETH -65%", moves: [0, -0.65] },
   { label: "Both -30%", moves: [-0.3, -0.3] },
 ];
 
@@ -18,11 +18,18 @@ export function CompareSection() {
   return (
     <Section
       id="compare"
-      eyebrow="Try it"
-      title="Same trade, two margin modes."
-      lede={`$100 of margin, split $50 and $50, long AVAX and LINK at ${LEVERAGE}x. Maintenance margin is ${MMR * 100}% of position size. Drag the prices and watch where each mode gives up.`}
+      title="Same trade, two margin modes"
+      lede={`$100 of margin, split $50 and $50, long SOL and ETH at ${LEVERAGE}x. Maintenance margin is ${MMR * 100}% of position size. Drag the prices and watch where each mode gives up.`}
     >
-      <ScenarioCompare side="long" legs={legs} presets={presets} initialMoves={[0, -0.4]} />
+      <div className="relative">
+        <div
+          aria-hidden
+          className="absolute -inset-x-10 -inset-y-6 -z-10 rounded-[48px] bg-[radial-gradient(50%_60%_at_20%_40%,color-mix(in_oklab,var(--leg-a)_16%,transparent),transparent),radial-gradient(50%_60%_at_80%_60%,color-mix(in_oklab,var(--leg-b)_14%,transparent),transparent)] blur-2xl"
+        />
+        <div className="glass rounded-[28px] p-2 md:p-3">
+          <ScenarioCompare side="long" legs={legs} presets={presets} initialMoves={[0, -0.4]} />
+        </div>
+      </div>
     </Section>
   );
 }

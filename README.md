@@ -70,7 +70,7 @@ Devnet notes:
 
 Checks: `npx tsc --noEmit`, `npm run lint`, `npm run build`.
 
-UI components are adapted from [Rare UI](https://rareui.com) (license in `src/components/rareui/LICENSE`). Charts use [TradingView Lightweight Charts](https://www.tradingview.com/lightweight-charts/).
+UI components are adapted from [Rare UI](https://rareui.com) (license in `src/components/rareui/LICENSE`). The landing page's liquid glass surface is adapted from [Aceternity UI](https://ui.aceternity.com/components/liquid-glass) (`src/components/ui/liquid-glass.tsx`). Charts use [TradingView Lightweight Charts](https://www.tradingview.com/lightweight-charts/).
 
 Everything the UI needs from the program side is in `src/lib/basket/`:
 

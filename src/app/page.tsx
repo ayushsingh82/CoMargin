@@ -1,27 +1,28 @@
 import { CompareSection } from "@/components/landing/compare-section";
 import { FaqSection } from "@/components/landing/faq-section";
-import { Features } from "@/components/landing/features";
 import { CtaBand, Footer } from "@/components/landing/footer";
 import { Hero } from "@/components/landing/hero";
 import { HowItWorks } from "@/components/landing/how-it-works";
+import { Inside } from "@/components/landing/inside";
 import { MarginModes } from "@/components/landing/margin-modes";
 import { LandingNav } from "@/components/landing/nav";
 import { Section } from "@/components/landing/section";
+import { Showcase } from "@/components/landing/showcase";
 
 export default function Home() {
   return (
-    <>
+    <div id="top" className="font-display">
       <LandingNav />
       <main>
         <Hero />
+        <Showcase />
+        <HowItWorks />
         <MarginModes />
         <CompareSection />
-        <HowItWorks />
-        <Features />
+        <Inside />
         <Section
           id="faq"
-          eyebrow="FAQ"
-          title="Questions, answered in thread."
+          title="Questions, answered"
           lede="Tap a question. The answers come from the same math the terminal runs."
         >
           <FaqSection />
@@ -29,6 +30,6 @@ export default function Home() {
         <CtaBand />
       </main>
       <Footer />
-    </>
+    </div>
   );
 }

@@ -1,21 +1,34 @@
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme/theme-controls";
-import { ButtonLink } from "@/components/ui/button";
+import { LiquidGlass } from "@/components/ui/liquid-glass";
 
 const links = [
+  { href: "#terminal", label: "Terminal" },
+  { href: "#how", label: "How it works" },
   { href: "#modes", label: "Margin modes" },
   { href: "#compare", label: "Compare" },
-  { href: "#how", label: "How it works" },
   { href: "#faq", label: "FAQ" },
 ];
 
 export function LandingNav() {
   return (
-    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/75 backdrop-blur-xl backdrop-saturate-150">
-      <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-4 px-5">
-        <Link href="/" aria-label="Basket home" className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+    <header className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4">
+      <LiquidGlass
+        radius={999}
+        bevelDepth={12}
+        scale={36}
+        aberration={3}
+        frost={3.5}
+        tint="var(--glass-bar)"
+        className="pointer-events-auto w-full max-w-[900px]"
+        contentClassName="flex h-14 items-center justify-between gap-3 pl-5 pr-2"
+      >
+        <Link
+          href="/"
+          aria-label="Basket home"
+          className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        >
           <Logo />
         </Link>
         <nav aria-label="Sections" className="hidden items-center gap-1 md:flex">
@@ -23,20 +36,22 @@ export function LandingNav() {
             <a
               key={link.href}
               href={link.href}
-              className="rounded-lg px-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
+              className="rounded-full px-3 py-1.5 text-[14px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
             >
               {link.label}
             </a>
           ))}
         </nav>
         <div className="flex items-center gap-1.5">
-          <ThemeToggle />
-          <ButtonLink href="/app" size="sm" className="pr-2.5">
+          <ThemeToggle className="rounded-full" />
+          <Link
+            href="/app"
+            className="press inline-flex h-10 items-center rounded-full bg-foreground px-4 text-[14px] font-semibold text-background outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
             Launch app
-            <ArrowRight className="size-3.5" />
-          </ButtonLink>
+          </Link>
         </div>
-      </div>
+      </LiquidGlass>
     </header>
   );
 }
