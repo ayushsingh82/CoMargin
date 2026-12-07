@@ -9,6 +9,7 @@ export type MarketRef = {
   address: PublicKey;
   oracleKind: OracleKind;
   oracle: PublicKey;
+  mirror?: string;
 };
 
 export const CLUSTER = deployment.cluster;
@@ -30,6 +31,7 @@ export const MARKETS: MarketRef[] = deployment.markets.map((market) => ({
   oracleKind: market.oracleKind === "mock" ? "mock" : "pyth",
   address: new PublicKey(market.address),
   oracle: new PublicKey(market.oracle),
+  mirror: (market as { mirror?: string }).mirror,
 }));
 
 export const MARKET_BY_SYMBOL: Record<string, MarketRef> = Object.fromEntries(
@@ -40,11 +42,14 @@ export const MARKET_BY_ADDRESS: Record<string, MarketRef> = Object.fromEntries(
   MARKETS.map((market) => [market.address.toBase58(), market]),
 );
 
-export const TRADABLE_SYMBOLS = MARKETS.map((market) => market.symbol);
-export const LIVE_SYMBOLS = MARKETS.filter((market) => market.oracleKind === "pyth").map((market) => market.symbol);
-export const DEMO_SYMBOLS = MARKETS.filter((market) => market.oracleKind === "mock").map((market) => market.symbol);
+export const isMirroredMarket = (symbol: string) => Boolean(MARKET_BY_SYMBOL[symbol]?.mirror);
 
-export const isDemoMarket = (symbol: string) => MARKET_BY_SYMBOL[symbol]?.oracleKind === "mock";
+export const isDemoMarket = (symbol: string) =>
+  MARKET_BY_SYMBOL[symbol]?.oracleKind === "mock" && !isMirroredMarket(symbol);
+
+export const TRADABLE_SYMBOLS = MARKETS.map((market) => market.symbol);
+export const LIVE_SYMBOLS = TRADABLE_SYMBOLS.filter((symbol) => !isDemoMarket(symbol));
+export const DEMO_SYMBOLS = TRADABLE_SYMBOLS.filter((symbol) => isDemoMarket(symbol));
 
 export const explorerTx = (signature: string) =>
   `https://explorer.solana.com/tx/${signature}?cluster=${CLUSTER}`;

@@ -7,6 +7,7 @@
     "test:unit": "cargo test -p basket --lib",
     "test": "anchor test --skip-build",
     "setup": "tsx scripts/setup.ts",
+    "add-markets": "tsx scripts/add-markets.ts",
     "smoke": "tsx scripts/smoke.ts",
     "price": "tsx scripts/price.ts",
     "keeper": "tsx keeper/keeper.ts",

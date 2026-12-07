@@ -6,7 +6,7 @@
  * so a wrong local guess just fails harmlessly.
  *
  *
- * If the keeper wallet is the protocol admin, it also re-posts each demo (mock)
+ * If the keeper wallet is the protocol admin, it also re-posts each demo
  * market's current price once it is half as old as max_price_age, so demo
  * markets never go stale between scripted moves. Disable with KEEPER_REFRESH_DEMO=0.
  *
@@ -14,16 +14,19 @@
  *      yarn keeper --once     (single pass, for testing)
  */
 import { BN } from "@coral-xyz/anchor";
-import { PublicKey } from "@solana/web3.js";
+import { PublicKey, Transaction } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync, getOrCreateAssociatedTokenAccount } from "@solana/spl-token";
 import { health, legPnl, type Direction, type LegView } from "../../src/lib/basket/basketMath";
-import { loadProgram, pdas, readPrice, RPC_URL, symbolOf } from "../scripts/common";
+import { coinbasePrice, loadProgram, MIRRORS, pdas, readPrice, RPC_URL, symbolOf, USD } from "../scripts/common";
 
 const INTERVAL = Number(process.env.KEEPER_INTERVAL_MS ?? 3000);
 const ONCE = process.argv.includes("--once");
 const REFRESH_DEMO = process.env.KEEPER_REFRESH_DEMO !== "0";
+const MIRROR = process.env.KEEPER_MIRROR !== "0";
+const MIRROR_MS = Number(process.env.KEEPER_MIRROR_MS ?? 15_000);
+const MIRROR_MAX_JUMP_BPS = Number(process.env.KEEPER_MIRROR_MAX_JUMP_BPS ?? 1_000);
 
-const { program, wallet, connection } = loadProgram();
+const { program, provider, wallet, connection } = loadProgram();
 const p = pdas(program.programId);
 const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
@@ -121,7 +124,7 @@ async function refreshDemoPrices() {
   const now = Math.floor(Date.now() / 1000);
   for (let i = 0; i < config.marketCount; i++) {
     const m = await market(p.market(i));
-    if (!("mock" in m.oracleKind)) continue;
+    if (!("mock" in m.oracleKind) || MIRRORS.has(symbolOf(m.symbol))) continue;
     const mock = await program.account.mockOracle.fetch(m.oracle);
     const age = now - mock.publishTime.toNumber();
     if (age < config.maxPriceAge / 2) continue;
@@ -137,17 +140,92 @@ async function refreshDemoPrices() {
   }
 }
 
+let lastMirror = 0;
+const unconfirmed = new Map<string, number>();
+const usd = (units: number) => `$${(units / USD).toFixed(6).replace(/\.?0+$/, "")}`;
+
+async function mirrorPrices() {
+  if (!MIRROR || Date.now() - lastMirror < MIRROR_MS) return;
+  lastMirror = Date.now();
+  const config = await program.account.config.fetch(p.config);
+  if (!config.admin.equals(wallet.publicKey)) return;
+  const targets: { symbol: string; product: string; oracle: PublicKey }[] = [];
+  for (let i = 0; i < config.marketCount; i++) {
+    const m = await market(p.market(i));
+    const symbol = symbolOf(m.symbol);
+    const product = MIRRORS.get(symbol);
+    if (product && "mock" in m.oracleKind) targets.push({ symbol, product, oracle: m.oracle });
+  }
+  if (targets.length === 0) return;
+
+  const [quotes, oracles] = await Promise.all([
+    Promise.allSettled(targets.map((t) => coinbasePrice(t.product))),
+    program.account.mockOracle.fetchMultiple(targets.map((t) => t.oracle)),
+  ]);
+  const now = Math.floor(Date.now() / 1000);
+  const updates: { symbol: string; oracle: PublicKey; price: number }[] = [];
+  targets.forEach((t, i) => {
+    const quote = quotes[i];
+    if (quote.status === "rejected") {
+      log(`mirror skip ${t.symbol}: ${(quote.reason as Error).message}`);
+      return;
+    }
+    const next = Math.round(quote.value * USD);
+    const oracle = oracles[i];
+    if (next <= 0 || !oracle) return;
+    const current = oracle.price.toNumber();
+    const age = now - oracle.publishTime.toNumber();
+    if (next === current && age < config.maxPriceAge / 2) return;
+    const jumpBps = (Math.abs(next - current) / current) * 10_000;
+    if (jumpBps > MIRROR_MAX_JUMP_BPS) {
+      const seen = unconfirmed.get(t.symbol);
+      unconfirmed.set(t.symbol, next);
+      if (seen === undefined || (Math.abs(next - seen) / seen) * 10_000 > MIRROR_MAX_JUMP_BPS) {
+        log(`mirror hold ${t.symbol}: ${usd(next)} is ${(jumpBps / 100).toFixed(1)}% from on-chain ${usd(current)}, waiting for the next read to agree`);
+        return;
+      }
+    }
+    unconfirmed.delete(t.symbol);
+    updates.push({ symbol: t.symbol, oracle: t.oracle, price: next });
+  });
+  if (updates.length === 0) return;
+
+  try {
+    const tx = new Transaction();
+    for (const u of updates) {
+      tx.add(
+        await program.methods
+          .setMockPrice(new BN(u.price))
+          .accountsPartial({ admin: wallet.publicKey, config: p.config, mockOracle: u.oracle })
+          .instruction(),
+      );
+    }
+    const sig = await provider.sendAndConfirm(tx);
+    log(`mirrored ${updates.map((u) => `${u.symbol} ${usd(u.price)}`).join(", ")} (${sig.slice(0, 8)})`);
+  } catch (e) {
+    log(`  ✗ mirror: ${(e as Error).message.split("\n")[0]}`);
+  }
+}
+
 async function main() {
   log(`keeper ${wallet.publicKey.toBase58()} on ${RPC_URL}`);
   keeperUsdc = (await getOrCreateAssociatedTokenAccount(connection, wallet, p.usdcMint, wallet.publicKey)).address;
+  const config = await program.account.config.fetch(p.config);
+  if (!config.admin.equals(wallet.publicKey)) {
+    log("not the admin wallet: demo price refresh and Coinbase mirroring are off");
+  } else if (MIRROR && MIRRORS.size > 0) {
+    log(`mirroring ${[...MIRRORS.values()].join(", ")} from Coinbase every ${MIRROR_MS / 1000}s`);
+  }
   if (ONCE) {
     await refreshDemoPrices();
+    await mirrorPrices();
     log(`checked ${await pass()} open baskets`);
     return;
   }
   for (;;) {
     try {
       await refreshDemoPrices();
+      await mirrorPrices();
       await pass();
     } catch (e) {
       log("pass failed:", (e as Error).message);

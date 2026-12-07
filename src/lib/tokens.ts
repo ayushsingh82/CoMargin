@@ -1,4 +1,6 @@
-export type TokenGroup = "Pyth markets" | "Demo markets";
+import deployment from "./basket/deployment.json";
+
+export type TokenGroup = "Pyth markets" | "Coinbase-priced markets" | "Demo markets";
 
 export type Token = {
   symbol: string;
@@ -12,7 +14,7 @@ export type Token = {
   logo?: string;
 };
 
-export const TOKENS: Token[] = [
+const CATALOG: Token[] = [
   {
     symbol: "SOL",
     name: "Solana",
@@ -44,6 +46,46 @@ export const TOKENS: Token[] = [
     logo: "/tokens/eth.svg",
   },
   {
+    symbol: "XRP",
+    name: "XRP",
+    group: "Coinbase-priced markets",
+    coinbase: "XRP-USD",
+    color: "#23292f",
+    ink: "#ffffff",
+  },
+  {
+    symbol: "LINK",
+    name: "Chainlink",
+    group: "Coinbase-priced markets",
+    coinbase: "LINK-USD",
+    color: "#2a5ada",
+    ink: "#ffffff",
+  },
+  {
+    symbol: "AVAX",
+    name: "Avalanche",
+    group: "Coinbase-priced markets",
+    coinbase: "AVAX-USD",
+    color: "#e84142",
+    ink: "#ffffff",
+  },
+  {
+    symbol: "SUI",
+    name: "Sui",
+    group: "Coinbase-priced markets",
+    coinbase: "SUI-USD",
+    color: "#4da2ff",
+    ink: "#ffffff",
+  },
+  {
+    symbol: "HYPE",
+    name: "Hyperliquid",
+    group: "Coinbase-priced markets",
+    coinbase: "HYPE-USD",
+    color: "#97fce4",
+    ink: "#0f1a1f",
+  },
+  {
     symbol: "SOL-D",
     name: "Solana demo market",
     group: "Demo markets",
@@ -60,6 +102,10 @@ export const TOKENS: Token[] = [
     logo: "/tokens/eth.svg",
   },
 ];
+
+const LISTED = new Set(deployment.markets.map((market) => market.symbol));
+
+export const TOKENS = CATALOG.filter((token) => LISTED.has(token.symbol));
 
 export const TOKEN_MAP: Record<string, Token> = Object.fromEntries(
   TOKENS.map((token) => [token.symbol, token]),

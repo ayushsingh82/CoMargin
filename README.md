@@ -151,6 +151,7 @@ Run these in `anchor/`.
 | `yarn test:unit` | Rust math tests |
 | `yarn test` | Integration tests on a local validator, using cloned devnet Pyth accounts |
 | `yarn setup` | Create config, markets and vault; writes `deployment.json`. Safe to re-run |
+| `yarn add-markets` | Add the markets in `scripts/common.ts` that are not on chain yet (admin); writes `deployment.json`. `--dry-run` only prints the plan |
 | `yarn smoke` | Devnet check: faucet, Pyth basket and a liquidatable demo basket |
 | `yarn keeper` | Run the keeper bot. `--once` for a single pass |
 | `yarn price SOL-D 70` | Move a demo market's price (admin) |
@@ -167,6 +168,25 @@ yarn setup
 ```
 
 The program keypair (`target/deploy/basket-keypair.json`) is not in git. Back it up: it is required to upgrade the program at the same address.
+
+### Coinbase-priced markets
+
+Pyth's devnet accounts only stay fresh for SOL, ETH and BTC, so XRP, LINK, AVAX, SUI and HYPE trade as admin-priced markets whose on-chain price the keeper copies from Coinbase's public API. With the admin wallet, run:
+
+```bash
+cd anchor && yarn add-markets && yarn keeper
+```
+
+- `yarn add-markets` adds each market from `MARKETS` in `scripts/common.ts` that is not on chain yet, at its current Coinbase price, then rewrites `src/lib/basket/deployment.json`. Re-running it adds nothing twice. Each market costs about 0.0011 SOL of rent.
+- `yarn keeper` then posts a fresh Coinbase price for all of them in one transaction every 15 seconds, besides keeping SOL-D and ETH-D fresh and running liquidations and TP/SL. It skips a market when Coinbase fails, and holds back a move of more than 10% until the next read confirms it. Keep it running: these markets pause 5 minutes after it stops.
+- Commit the new `deployment.json` and redeploy the frontend. The terminal only lists markets that are in that file.
+
+| Keeper variable | Default | Purpose |
+|-----------------|---------|---------|
+| `KEEPER_MIRROR` | on | `0` stops copying Coinbase prices |
+| `KEEPER_MIRROR_MS` | `15000` | Time between Coinbase price updates |
+| `KEEPER_MIRROR_MAX_JUMP_BPS` | `1000` | Moves larger than this wait for a second read |
+| `KEEPER_REFRESH_DEMO` | on | `0` stops re-posting SOL-D and ETH-D prices |
 
 ## Demo script
 
