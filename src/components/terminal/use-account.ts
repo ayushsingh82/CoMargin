@@ -48,7 +48,7 @@ export function useAccountMode(): AccountMode {
   return demo ? "demo" : "none";
 }
 
-export const symbolOf = (market: string) => MARKET_BY_ADDRESS[market]?.symbol ?? "?";
+export const symbolOf = (market: string) => MARKET_BY_ADDRESS[market]?.symbol ?? market.slice(0, 4);
 
 const priceOrNull = (value: bigint) => (value > 0n ? toNumber(value) : null);
 

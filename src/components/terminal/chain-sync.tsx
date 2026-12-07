@@ -34,7 +34,7 @@ const ORACLE_POLL_MS = 15_000;
 const BASKET_POLL_MS = 30_000;
 const MARKET_POLL_MS = 60_000;
 
-const symbolOf = (market: string) => MARKET_BY_ADDRESS[market]?.symbol ?? "?";
+const symbolOf = (market: string) => MARKET_BY_ADDRESS[market]?.symbol ?? market.slice(0, 4);
 const pairOf = (basket: ChainBasket) => basket.legs.map((leg) => symbolOf(leg.market)).join(" + ");
 const sideOf = (basket: ChainBasket) => (basket.direction === "long" ? "long" : "short");
 

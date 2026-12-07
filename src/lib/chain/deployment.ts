@@ -1,5 +1,6 @@
 import { PublicKey } from "@solana/web3.js";
 import deployment from "../basket/deployment.json";
+import { appSymbol } from "../tokens";
 
 export type OracleKind = "pyth" | "mock";
 
@@ -27,7 +28,7 @@ export const FAUCET_AMOUNT = 1_000;
 
 export const MARKETS: MarketRef[] = deployment.markets.map((market) => ({
   index: market.index,
-  symbol: market.symbol,
+  symbol: appSymbol(market.symbol),
   oracleKind: market.oracleKind === "mock" ? "mock" : "pyth",
   address: new PublicKey(market.address),
   oracle: new PublicKey(market.oracle),

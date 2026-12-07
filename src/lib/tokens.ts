@@ -14,6 +14,12 @@ export type Token = {
   logo?: string;
 };
 
+const APP_SYMBOLS: Record<string, string> = { "SOL-D": "SOL/USDC", "ETH-D": "ETH/USDC" };
+
+export const appSymbol = (symbol: string) => APP_SYMBOLS[symbol] ?? symbol;
+
+export const unitOf = (symbol: string) => symbol.split("/")[0];
+
 const CATALOG: Token[] = [
   {
     symbol: "SOL",
@@ -86,7 +92,7 @@ const CATALOG: Token[] = [
     ink: "#0f1a1f",
   },
   {
-    symbol: "SOL-D",
+    symbol: "SOL/USDC",
     name: "Solana demo market",
     group: "Demo markets",
     color: "linear-gradient(135deg, #9945ff 0%, #19fb9b 100%)",
@@ -94,7 +100,7 @@ const CATALOG: Token[] = [
     logo: "/tokens/sol.png",
   },
   {
-    symbol: "ETH-D",
+    symbol: "ETH/USDC",
     name: "Ethereum demo market",
     group: "Demo markets",
     color: "#627eea",
@@ -103,7 +109,7 @@ const CATALOG: Token[] = [
   },
 ];
 
-const LISTED = new Set(deployment.markets.map((market) => market.symbol));
+const LISTED = new Set(deployment.markets.map((market) => appSymbol(market.symbol)));
 
 export const TOKENS = CATALOG.filter((token) => LISTED.has(token.symbol));
 

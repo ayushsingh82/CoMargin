@@ -7,7 +7,7 @@ import {
   type BasketSnapshot,
   type Side,
 } from "@/lib/basketMath";
-import { TOKEN_MAP } from "@/lib/tokens";
+import { TOKEN_MAP, appSymbol } from "@/lib/tokens";
 
 export type Leg = {
   symbol: string;
@@ -254,7 +254,7 @@ export const useTrade = create<TradeState>()(
     }),
     {
       name: "basket-trade-v1",
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
       migrate: (persisted) => {
@@ -264,7 +264,8 @@ export const useTrade = create<TradeState>()(
         const listed = (symbols: string[]) => symbols.every((symbol) => symbol in TOKEN_MAP);
         const all: Basket[] = (saved.baskets ?? []).map((basket) => ({
           ...basket,
-          symbols: basket.symbols ?? basket.legs.map((leg) => leg.symbol),
+          legs: basket.legs.map((leg) => ({ ...leg, symbol: appSymbol(leg.symbol) })),
+          symbols: (basket.symbols ?? basket.legs.map((leg) => leg.symbol)).map(appSymbol),
         }));
         const baskets = all.filter((basket) => listed(basket.legs.map((leg) => leg.symbol)));
         const refund = all
@@ -273,7 +274,9 @@ export const useTrade = create<TradeState>()(
         return {
           balance: (saved.balance ?? STARTING_BALANCE) + refund,
           baskets,
-          activity: (saved.activity ?? []).filter((item) => listed(item.symbols)),
+          activity: (saved.activity ?? [])
+            .map((item) => ({ ...item, symbols: item.symbols.map(appSymbol), detail: item.detail.replace(/[A-Z]+-D\b/g, appSymbol) }))
+            .filter((item) => listed(item.symbols)),
         };
       },
       partialize: (state) => ({

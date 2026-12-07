@@ -61,7 +61,7 @@ flowchart LR
 |------|-------|
 | Network | Solana devnet |
 | Program ID | [`BfFYcHFj4gqVTHU1jApvFNAEAgxHmasBJZ96JSvTE2bZ`](https://explorer.solana.com/address/BfFYcHFj4gqVTHU1jApvFNAEAgxHmasBJZ96JSvTE2bZ?cluster=devnet) |
-| Markets | SOL, ETH, BTC (Pyth prices) and SOL-D, ETH-D (demo markets priced by the admin) |
+| Markets | SOL, ETH, BTC (Pyth prices) and SOL-D, ETH-D (demo markets priced by the admin, shown in the app as SOL/USDC and ETH/USDC) |
 | Collateral | Test USDC from the built-in faucet |
 
 ## Quick start

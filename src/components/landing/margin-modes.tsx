@@ -30,8 +30,8 @@ const planets = [
   { symbol: "BTC", r: 190, angle: 132, size: 34 },
   { symbol: "SOL", r: 300, angle: 118, size: 40, basket: true },
   { symbol: "ETH", r: 300, angle: 66, size: 40, basket: true },
-  { symbol: "SOL-D", r: 410, angle: 158, size: 32 },
-  { symbol: "ETH-D", r: 410, angle: 34, size: 32 },
+  { symbol: "SOL/USDC", r: 410, angle: 158, size: 32 },
+  { symbol: "ETH/USDC", r: 410, angle: 34, size: 32 },
   { symbol: "BTC", r: 410, angle: 96, size: 30 },
 ];
 

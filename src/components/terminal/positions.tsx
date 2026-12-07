@@ -6,6 +6,7 @@ import { LogoMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
 import { PairIcon, TokenIcon } from "@/components/ui/token-icon";
+import { unitOf } from "@/lib/tokens";
 import {
   LEVERAGE,
   basketMetrics,
@@ -276,7 +277,7 @@ function BasketRows({
                 </div>
               </td>
               <td className="text-right font-mono">
-                {formatAmount(leg.size)} {leg.symbol}
+                {formatAmount(leg.size)} {unitOf(leg.symbol)}
               </td>
               <td className="text-right font-mono">
                 <p>Entry ${formatPrice(leg.entry)}</p>

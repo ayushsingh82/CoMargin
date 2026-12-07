@@ -12,6 +12,7 @@ import {
 } from "@/lib/basketMath";
 import { staleMarkets, useChain } from "@/lib/chain/store";
 import { formatAmount, formatPct, formatPrice, formatSignedUsd, formatUsd } from "@/lib/format";
+import { unitOf } from "@/lib/tokens";
 import { priceMap, useMarket } from "@/lib/market/store";
 import {
   legPnlAt,
@@ -359,7 +360,7 @@ function CloseForm({ basket, initialSymbol, onDone }: { basket: Basket; initialS
         <div className="flex justify-between">
           <span className="text-muted-foreground">Closing</span>
           <span className="font-mono">
-            {formatAmount(leg.size * fraction)} {symbol} at ${formatPrice(mark)}
+            {formatAmount(leg.size * fraction)} {unitOf(symbol)} at ${formatPrice(mark)}
           </span>
         </div>
         <div className="flex justify-between">

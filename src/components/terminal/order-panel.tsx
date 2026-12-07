@@ -22,7 +22,7 @@ import {
 import { FAUCET_AMOUNT, MAX_PRICE_AGE, isDemoMarket } from "@/lib/chain/deployment";
 import { STALE_AFTER, oracleAge, staleMarkets, useChain } from "@/lib/chain/store";
 import { change24h, priceMap, useMarket, useQuote } from "@/lib/market/store";
-import { TOKENS } from "@/lib/tokens";
+import { TOKENS, unitOf } from "@/lib/tokens";
 import { useNow } from "@/lib/use-now";
 import {
   MAX_SPLIT,
@@ -425,7 +425,7 @@ function ReviewDialog({
             <div className="mt-1.5 grid grid-cols-3 gap-2 font-mono text-[11px] text-muted-foreground">
               <span>
                 <span className="block font-sans text-[10px] text-faint">Size</span>
-                {formatAmount(leg.size)} {leg.symbol}
+                {formatAmount(leg.size)} {unitOf(leg.symbol)}
               </span>
               <span>
                 <span className="block font-sans text-[10px] text-faint">Est. entry</span>${formatPrice(leg.price)}

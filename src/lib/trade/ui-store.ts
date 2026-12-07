@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { Side } from "@/lib/basketMath";
-import { DEFAULT_PAIR, TOKEN_MAP } from "@/lib/tokens";
+import { DEFAULT_PAIR, TOKEN_MAP, appSymbol } from "@/lib/tokens";
 
 export type Draft = {
   side: Side;
@@ -88,7 +88,7 @@ export const useUi = create<UiState>()(
       }),
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<UiState>;
-        const symbols = saved.draft?.symbols;
+        const symbols = saved.draft?.symbols?.map(appSymbol) as [string, string] | undefined;
         const valid =
           Array.isArray(symbols) &&
           symbols.length === 2 &&

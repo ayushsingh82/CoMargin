@@ -76,7 +76,7 @@ function LegStats({ symbol, index }: { symbol: string; index: number }) {
         <span className="h-7 w-0.5 rounded-full" style={{ background: legColor(index) }} />
         <TokenIcon symbol={symbol} size={22} />
         <div className="leading-tight">
-          <p className="text-[11px] text-muted-foreground">{symbol}-PERP</p>
+          <p className="text-[11px] text-muted-foreground">{symbol.includes("/") ? symbol : `${symbol}-PERP`}</p>
           {quote ? (
             <p
               key={quote.updatedAt}
