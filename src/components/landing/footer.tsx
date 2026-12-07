@@ -177,9 +177,9 @@ export function Footer() {
         <div className="mt-16 flex items-end justify-between gap-6 md:mt-24">
           <p
             aria-hidden
-            className="-mb-[0.18em] select-none bg-gradient-to-b from-foreground/25 to-foreground/0 bg-clip-text text-[clamp(88px,19vw,280px)] font-semibold leading-none tracking-[-0.07em] text-transparent"
+            className="select-none bg-gradient-to-b from-foreground/25 to-foreground/5 pb-[0.16em] bg-clip-text text-[clamp(56px,15.5vw,230px)] font-semibold leading-none tracking-[-0.07em] text-transparent"
           >
-            basket
+            comargin
           </p>
           <a href="#top" aria-label="Back to top" className="group mb-8 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/60 md:mb-12">
             <LiquidGlass radius={999} bevelDepth={10} scale={26} aberration={2} className="size-14" contentClassName="grid size-full place-items-center">

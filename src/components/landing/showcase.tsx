@@ -33,7 +33,7 @@ export function Showcase() {
             </span>
             <span className="mx-auto flex h-7 w-full max-w-md items-center justify-center gap-1.5 rounded-lg bg-background/60 px-3 font-mono text-[11.5px] text-muted-foreground">
               <Lock className="size-3" />
-              basket / app
+              comargin / app
               <span className="text-faint">· Solana devnet</span>
             </span>
             <RotateCw className="hidden size-3.5 text-faint sm:block" />
@@ -41,7 +41,7 @@ export function Showcase() {
           <div className="relative aspect-[1440/900] w-full overflow-hidden border-t border-border/70">
             <Image
               src="/landing/terminal-light.webp"
-              alt="The Basket trading terminal with a SOL and ETH basket open"
+              alt="The CoMargin trading terminal with a SOL and ETH basket open"
               fill
               sizes="(min-width: 1280px) 1240px, 100vw"
               className="object-cover object-top dark:hidden"
@@ -49,7 +49,7 @@ export function Showcase() {
             />
             <Image
               src="/landing/terminal-dark.webp"
-              alt="The Basket trading terminal with a SOL and ETH basket open"
+              alt="The CoMargin trading terminal with a SOL and ETH basket open"
               fill
               sizes="(min-width: 1280px) 1240px, 100vw"
               className="hidden object-cover object-top dark:block"

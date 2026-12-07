@@ -71,7 +71,7 @@ export function WalletModal() {
       open={open}
       onClose={() => setOpen(false)}
       title="Connect a wallet"
-      description="Basket runs on Solana devnet. Phantom and Solflare are supported."
+      description="CoMargin runs on Solana devnet. Phantom and Solflare are supported."
     >
       <ul className="flex flex-col gap-1.5">
         {detected.map((wallet) => (

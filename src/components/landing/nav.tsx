@@ -26,7 +26,7 @@ export function LandingNav() {
       >
         <Link
           href="/"
-          aria-label="Basket home"
+          aria-label="CoMargin home"
           className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
         >
           <Logo />
