@@ -9,7 +9,7 @@ import {
   type Tick,
 } from "@/lib/market/feeds";
 import { useMarket, type QuotePatch } from "@/lib/market/store";
-import { FEED_SYMBOLS } from "@/lib/tokens";
+import { FEED_SYMBOLS, TOKEN_MAP } from "@/lib/tokens";
 
 const FLUSH_MS = 250;
 const STATS_MS = 120_000;
@@ -19,12 +19,25 @@ export function MarketFeed({ pyth }: { pyth: boolean }) {
     const { apply, setSource } = useMarket.getState();
     const pending = new Map<string, QuotePatch>();
     const controller = new AbortController();
+    const pythSymbols = new Set(pyth ? FEED_SYMBOLS.filter((symbol) => TOKEN_MAP[symbol]?.pythId) : []);
     let stopped = false;
-    let primary: FeedHandle | null = null;
-    let fallback: FeedHandle | null = null;
+    let pythPending = pythSymbols.size > 0;
+    let pythOpen = false;
+    let coinbaseOpen = false;
+    let primary: (FeedHandle & { ready: Promise<boolean> }) | null = null;
+
+    const report = () => {
+      if (stopped) return;
+      setSource(pythOpen ? "pyth" : pythPending ? "connecting" : coinbaseOpen ? "coinbase" : "offline");
+    };
 
     const push = ({ symbol, ...patch }: Tick) => {
       pending.set(symbol, { ...pending.get(symbol), ...patch });
+    };
+
+    const pushCoinbase = (tick: Tick) => {
+      if (pythOpen && pythSymbols.has(tick.symbol)) return;
+      push(tick);
     };
 
     const flush = setInterval(() => {
@@ -34,22 +47,24 @@ export function MarketFeed({ pyth }: { pyth: boolean }) {
       apply(batch);
     }, FLUSH_MS);
 
-    const startFallback = () => {
-      if (stopped || fallback) return;
-      fallback = connectCoinbase(FEED_SYMBOLS, push, (open) => setSource(open ? "coinbase" : "offline"));
-    };
+    const fallback = connectCoinbase(FEED_SYMBOLS, pushCoinbase, (open) => {
+      coinbaseOpen = open;
+      report();
+    });
 
-    if (pyth) {
-      const feed = connectPyth(FEED_SYMBOLS, push, (open) => setSource(open ? "pyth" : "connecting"));
-      primary = feed;
-      feed.ready.then((ok) => {
-        if (ok) return;
-        feed.stop();
-        primary = null;
-        startFallback();
+    if (pythSymbols.size > 0) {
+      primary = connectPyth([...pythSymbols], push, (open) => {
+        pythOpen = open;
+        report();
       });
-    } else {
-      startFallback();
+      primary.ready.then((ok) => {
+        pythPending = false;
+        if (!ok) {
+          primary?.stop();
+          primary = null;
+        }
+        report();
+      });
     }
 
     const loadStats = () => {
@@ -73,7 +88,7 @@ export function MarketFeed({ pyth }: { pyth: boolean }) {
       clearInterval(flush);
       clearInterval(statsTimer);
       primary?.stop();
-      fallback?.stop();
+      fallback.stop();
     };
   }, [pyth]);
 

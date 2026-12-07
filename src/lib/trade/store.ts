@@ -20,6 +20,7 @@ export type Leg = {
 
 export type Basket = {
   id: string;
+  symbols: string[];
   side: Side;
   margin: number;
   deposited: number;
@@ -105,7 +106,7 @@ const record = (
   basketId: basket.id,
   kind,
   side: basket.side,
-  symbols: basket.legs.map((leg) => leg.symbol),
+  symbols: basket.symbols,
   detail,
   amount,
   pnl,
@@ -123,6 +124,7 @@ export const useTrade = create<TradeState>()(
         const plan = planLegs(input.margin, input.weights, input.prices);
         const basket: Basket = {
           id: newId(),
+          symbols: [...input.symbols],
           side: input.side,
           margin: input.margin,
           deposited: input.margin,
@@ -252,13 +254,18 @@ export const useTrade = create<TradeState>()(
     }),
     {
       name: "basket-trade-v1",
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
       migrate: (persisted) => {
-        const saved = (persisted ?? {}) as Partial<Pick<TradeState, "balance" | "baskets" | "activity">>;
+        const saved = (persisted ?? {}) as Partial<Pick<TradeState, "balance" | "activity">> & {
+          baskets?: (Omit<Basket, "symbols"> & { symbols?: string[] })[];
+        };
         const listed = (symbols: string[]) => symbols.every((symbol) => symbol in TOKEN_MAP);
-        const all = saved.baskets ?? [];
+        const all: Basket[] = (saved.baskets ?? []).map((basket) => ({
+          ...basket,
+          symbols: basket.symbols ?? basket.legs.map((leg) => leg.symbol),
+        }));
         const baskets = all.filter((basket) => listed(basket.legs.map((leg) => leg.symbol)));
         const refund = all
           .filter((basket) => !baskets.includes(basket))

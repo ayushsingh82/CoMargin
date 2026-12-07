@@ -17,6 +17,7 @@ type ChainState = {
   lamports: number | null;
   busy: Record<string, string>;
   settlements: Record<string, SettlementState>;
+  lagging: string[];
 };
 
 const walletState = {
@@ -34,6 +35,7 @@ export const useChain = create<ChainState>(() => ({
   config: null,
   markets: [],
   oracles: {},
+  lagging: [],
   ...walletState,
 }));
 
@@ -73,8 +75,17 @@ function storeSettlement(address: string, settlement: Settlement) {
 }
 
 export function resetWallet(owner: string | null) {
-  useChain.setState({ ...walletState, owner, settlements: owner ? readSettlements() : {} });
+  if (owner == null || owner === useChain.getState().owner) return;
+  useChain.setState({ ...walletState, owner, settlements: readSettlements() });
 }
+
+export function setLagging(channel: string, lagging: boolean) {
+  const current = useChain.getState().lagging;
+  if (current.includes(channel) === lagging) return;
+  useChain.setState({ lagging: lagging ? [...current, channel] : current.filter((item) => item !== channel) });
+}
+
+export const useReconnecting = () => useChain((state) => state.lagging.length > 0);
 
 export function setBusy(key: string, label: string | null) {
   useChain.setState((state) => {

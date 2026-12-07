@@ -159,7 +159,7 @@ function BasketRows({
     (leg, index) =>
       Boolean(metrics && !metrics.liquidatable) && isolatedLiquidated(basket.side, isolated[index], prices[leg.symbol]),
   );
-  const symbols = basket.legs.map((leg) => leg.symbol);
+  const symbols = basket.symbols;
   const long = basket.side === "long";
 
   return (
@@ -352,7 +352,7 @@ function BasketsTable({ baskets, prices }: { baskets: Basket[]; prices: Record<s
   const closeBasketTarget = closeTarget ? baskets.find((basket) => basket.id === closeTarget.id) : undefined;
 
   const close = (basket: Basket) => {
-    const pair = basket.legs.map((leg) => leg.symbol).join(" + ");
+    const pair = basket.symbols.join(" + ");
     const chain = actions.mode === "chain";
     void runWithToast(() => actions.closeBasket(basket), {
       loading: `Closing ${pair}`,
@@ -380,7 +380,18 @@ function BasketsTable({ baskets, prices }: { baskets: Basket[]; prices: Record<s
             <th className="text-left">Basket</th>
             <th className="text-right">Size</th>
             <th className="text-right">Margin</th>
-            <th className="text-right">PnL</th>
+            <th className="text-right">
+              {actions.mode === "chain" ? (
+                <span className="inline-flex items-center gap-1">
+                  PnL
+                  <Hint side="bottom">
+                    Unrealized, at the live market price. A close fills at the on-chain oracle price, so the realized amount can differ a little.
+                  </Hint>
+                </span>
+              ) : (
+                "PnL"
+              )}
+            </th>
             <th className="text-right">Equity</th>
             <th className="text-left">
               <span className="inline-flex items-center gap-1">
@@ -515,8 +526,8 @@ function TriggersTable({ baskets, prices }: { baskets: Basket[]; prices: Record<
           <tr key={row.key} className="border-b border-border [&>td]:px-3 [&>td]:py-2">
             <td>
               <span className="inline-flex items-center gap-2">
-                <PairIcon symbols={row.basket.legs.map((leg) => leg.symbol)} size={14} />
-                {row.basket.legs.map((leg) => leg.symbol).join(" + ")}
+                <PairIcon symbols={row.basket.symbols} size={14} />
+                {row.basket.symbols.join(" + ")}{" "}
                 <span className={row.basket.side === "long" ? "text-long" : "text-short"}>{row.basket.side}</span>
               </span>
             </td>
@@ -590,7 +601,7 @@ function HistoryTable({ activity, chain }: { activity: HistoryItem[]; chain: boo
             <td>
               <span className="inline-flex items-center gap-2">
                 <PairIcon symbols={item.symbols} size={14} />
-                {item.symbols.join(" + ")}
+                {item.symbols.join(" + ")}{" "}
                 <span className={item.side === "long" ? "text-long" : "text-short"}>{item.side}</span>
               </span>
             </td>

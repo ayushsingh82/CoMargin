@@ -13,7 +13,14 @@ import {
 import { staleMarkets, useChain } from "@/lib/chain/store";
 import { formatAmount, formatPct, formatPrice, formatSignedUsd, formatUsd } from "@/lib/format";
 import { priceMap, useMarket } from "@/lib/market/store";
-import { legPnlAt, parseOptional, sanitizeDecimal, triggerIssue, type TriggerIssue } from "@/lib/trade/preview";
+import {
+  legPnlAt,
+  parseOptional,
+  sanitizeDecimal,
+  triggerFillNote,
+  triggerIssue,
+  type TriggerIssue,
+} from "@/lib/trade/preview";
 import { snapshotOf, type Basket } from "@/lib/trade/store";
 import { useUi } from "@/lib/trade/ui-store";
 import { useNow } from "@/lib/use-now";
@@ -185,7 +192,7 @@ function TriggersForm({ basket, onDone }: { basket: Basket; onDone: () => void }
                   value={legTp[row.index] ?? ""}
                   onChange={(value) => update(setLegTp, legTp, row.index, value)}
                   issue={row.tpIssue}
-                  help={tpPnl != null ? `${formatSignedUsd(tpPnl)} total on this leg` : undefined}
+                  help={tpPnl != null ? `est. ${formatSignedUsd(tpPnl)} total on this leg` : undefined}
                 />
                 <Field
                   label="SL price"
@@ -193,13 +200,14 @@ function TriggersForm({ basket, onDone }: { basket: Basket; onDone: () => void }
                   value={legSl[row.index] ?? ""}
                   onChange={(value) => update(setLegSl, legSl, row.index, value)}
                   issue={row.slIssue}
-                  help={slPnl != null ? `${formatSignedUsd(slPnl)} total on this leg` : undefined}
+                  help={slPnl != null ? `est. ${formatSignedUsd(slPnl)} total on this leg` : undefined}
                 />
               </div>
             </div>
           );
         })}
       </section>
+      <p className="text-[11px] leading-snug text-faint">{triggerFillNote(actions.mode === "chain")}</p>
       <div className="flex gap-2 border-t border-border pt-4">
         <Button variant="outline" className="flex-1" onClick={onDone}>
           Cancel
@@ -218,7 +226,7 @@ export function TriggersDialog({ basket, onClose }: { basket: Basket | null; onC
       open={Boolean(basket)}
       onClose={onClose}
       title="Take profit / stop loss"
-      description={basket ? `${basket.legs.map((leg) => leg.symbol).join(" + ")} ${basket.side} basket` : undefined}
+      description={basket ? `${basket.symbols.join(" + ")} ${basket.side} basket` : undefined}
     >
       {basket && <TriggersForm basket={basket} onDone={onClose} />}
     </Dialog>
@@ -240,11 +248,13 @@ function CloseForm({ basket, initialSymbol, onDone }: { basket: Basket; initialS
   const [percent, setPercent] = useState(50);
 
   const prices = priceMap(quotes);
+  const chain = actions.mode === "chain";
   const leg = basket.legs.find((item) => item.symbol === symbol);
   if (!leg) {
     return <p className="text-[13px] text-muted-foreground">This leg is already closed.</p>;
   }
-  const mark = prices[symbol];
+  const onChain = chain ? oracles[symbol]?.price : undefined;
+  const mark = onChain ?? prices[symbol];
   const fraction = percent / 100;
   const realized = mark ? fraction * legPnlAt(basket.side, leg.entry, leg.size, mark) : 0;
   const lastLeg = basket.legs.length === 1 && percent === 100;
@@ -266,7 +276,6 @@ function CloseForm({ basket, initialSymbol, onDone }: { basket: Basket; initialS
   const liqBefore = Object.fromEntries(
     basket.legs.map((item, position) => [item.symbol, before ? legLiquidationPrice(before, position) : null]),
   );
-  const chain = actions.mode === "chain";
   const liquidatable = before ? basketMetrics(before).liquidatable : false;
   const stale = chain && now ? staleMarkets(basket.legs.map((item) => item.symbol), oracles, now) : [];
   const blocker = busy
@@ -354,13 +363,20 @@ function CloseForm({ basket, initialSymbol, onDone }: { basket: Basket; initialS
           </span>
         </div>
         <div className="flex justify-between">
-          <span className="text-muted-foreground">Realized PnL</span>
+          <span className="text-muted-foreground">Est. realized PnL</span>
           <span className={cn("font-mono", realized >= 0 ? "text-long" : "text-short")}>{formatSignedUsd(realized)}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-muted-foreground">Basket margin after</span>
+          <span className="text-muted-foreground">Est. basket margin after</span>
           <span className="font-mono">{formatUsd(after.margin)}</span>
         </div>
+        <p className="mt-1 text-[11px] leading-snug text-faint">
+          {!chain
+            ? "Estimated at the live price. The demo fills at the price when you confirm."
+            : onChain != null
+              ? "Estimated at the on-chain oracle price the program fills at. It can move before the transaction lands."
+              : "Estimated at the market price until the on-chain price loads. The program fills at the on-chain oracle price."}
+        </p>
       </div>
       {liquidatable && (
         <p className="rounded-lg bg-short/10 px-3 py-2 text-[12px] leading-snug text-short">
@@ -369,7 +385,7 @@ function CloseForm({ basket, initialSymbol, onDone }: { basket: Basket; initialS
       )}
       {lastLeg ? (
         <p className="text-[12px] text-muted-foreground">
-          This is the last leg, so the basket closes and {formatUsd(Math.max(0, after.margin))} returns to your{" "}
+          This is the last leg, so the basket closes and an estimated {formatUsd(Math.max(0, after.margin))} returns to your{" "}
           {chain ? "wallet" : "balance"}.
         </p>
       ) : (
@@ -421,8 +437,8 @@ export function CloseLegDialog({
       description={
         target ? (
           <span className="inline-flex items-center gap-2">
-            <PairIcon symbols={target.basket.legs.map((leg) => leg.symbol)} size={14} />
-            {target.basket.legs.map((leg) => leg.symbol).join(" + ")} {target.basket.side}
+            <PairIcon symbols={target.basket.symbols} size={14} />
+            {target.basket.symbols.join(" + ")} {target.basket.side}
           </span>
         ) : undefined
       }

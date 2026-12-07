@@ -136,6 +136,11 @@ export function triggerIssue(
   return null;
 }
 
+export const triggerFillNote = (onChain: boolean) =>
+  `Not a limit order. Once a level is crossed, the ${
+    onChain ? "keeper bot closes at the on-chain oracle price" : "demo keeper closes at the live price"
+  }, so the fill can differ from the level.`;
+
 export function legPnlAt(side: Side, entry: number, size: number, price: number) {
   return sideSign(side) * size * (price - entry);
 }

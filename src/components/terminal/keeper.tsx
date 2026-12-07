@@ -8,8 +8,7 @@ import { priceMap, useMarket } from "@/lib/market/store";
 import { snapshotOf, useTrade, type Basket } from "@/lib/trade/store";
 import { useAccountMode } from "./use-account";
 
-const pairOf = (basket: Basket) =>
-  `${basket.legs.map((leg) => leg.symbol).join(" + ")} ${basket.side}`;
+const pairOf = (basket: Basket) => `${basket.symbols.join(" + ")} ${basket.side}`;
 
 export function Keeper() {
   const mode = useAccountMode();

@@ -16,24 +16,44 @@ import {
 import { RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "@/components/theme/theme";
-import { fetchMockHistory, stepCandles, type PricePoint } from "@/lib/chain/client";
+import { fetchMockHistory, stepCandles, type OracleReading, type PricePoint } from "@/lib/chain/client";
 import { MARKET_BY_SYMBOL, isDemoMarket } from "@/lib/chain/deployment";
 import { useChain } from "@/lib/chain/store";
 import { formatPct, formatPrice, priceDecimals } from "@/lib/format";
 import { fetchCandles, type Candle } from "@/lib/market/feeds";
 import { useMarket } from "@/lib/market/store";
 import { site } from "@/lib/site";
+import { TOKEN_MAP } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
 
 export type LineTone = "long" | "short" | "warning" | "muted" | "primary";
 
+const onChainOnly = (symbol: string) => isDemoMarket(symbol) || !TOKEN_MAP[symbol]?.coinbase;
+
 async function loadCandles(symbol: string, granularity: number, signal: AbortSignal): Promise<Candle[]> {
-  if (!isDemoMarket(symbol)) return fetchCandles(symbol, granularity, signal);
-  const points = await fetchMockHistory(MARKET_BY_SYMBOL[symbol].oracle).catch((): PricePoint[] => []);
+  if (!onChainOnly(symbol)) return fetchCandles(symbol, granularity, signal);
+  const points = isDemoMarket(symbol)
+    ? await fetchMockHistory(MARKET_BY_SYMBOL[symbol].oracle).catch((): PricePoint[] => [])
+    : [];
   const reading = useChain.getState().oracles[symbol];
   if (reading) points.push({ time: reading.publishTime, price: reading.price });
   if (points.length === 0) throw new Error(`No price history for ${symbol}`);
   return stepCandles(points, granularity, Math.floor(Date.now() / 1000));
+}
+
+function onFirstReading(symbol: string, run: (reading: OracleReading) => void) {
+  const current = useChain.getState().oracles[symbol];
+  if (current) {
+    run(current);
+    return () => {};
+  }
+  const unsubscribe = useChain.subscribe((state) => {
+    const reading = state.oracles[symbol];
+    if (!reading) return;
+    unsubscribe();
+    run(reading);
+  });
+  return unsubscribe;
 }
 
 export type ChartLine = {
@@ -192,40 +212,60 @@ export function PriceChart({
     if (!chart || !series) return;
     const controller = new AbortController();
     const requestKey = `${symbol}:${granularity}:${attempt}`;
+    let shown = false;
     lastRef.current = null;
     series.setData([]);
 
-    loadCandles(symbol, granularity, controller.signal)
-      .then((candles) => {
-        if (controller.signal.aborted) return;
-        const live = useMarket.getState().quotes[symbol];
-        const last = candles.at(-1);
-        if (last && live?.updatedAt) {
-          const bucket = Math.floor(live.updatedAt / 1000 / granularity) * granularity;
-          if (bucket === last.time) {
-            last.close = live.price;
-            last.high = Math.max(last.high, live.price);
-            last.low = Math.min(last.low, live.price);
-          }
+    const show = (candles: Candle[]) => {
+      if (controller.signal.aborted) return;
+      shown = true;
+      const live = useMarket.getState().quotes[symbol];
+      const last = candles.at(-1);
+      if (last && live?.updatedAt) {
+        const bucket = Math.floor(live.updatedAt / 1000 / granularity) * granularity;
+        if (bucket === last.time) {
+          last.close = live.price;
+          last.high = Math.max(last.high, live.price);
+          last.low = Math.min(last.low, live.price);
         }
-        series.setData(candles.map((candle) => ({ ...candle, time: candle.time as UTCTimestamp })));
-        const precision = priceDecimals(last?.close ?? 1);
-        series.applyOptions({
-          priceFormat: { type: "price", precision, minMove: 1 / 10 ** precision },
-        });
-        chart.timeScale().setVisibleLogicalRange({
-          from: Math.max(0, candles.length - VISIBLE_BARS),
-          to: candles.length + 5,
-        });
-        lastRef.current = last ? { ...last } : null;
-        setStatus({ key: requestKey, state: "ready" });
-      })
+      }
+      series.setData(candles.map((candle) => ({ ...candle, time: candle.time as UTCTimestamp })));
+      const precision = priceDecimals(last?.close ?? 1);
+      series.applyOptions({
+        priceFormat: { type: "price", precision, minMove: 1 / 10 ** precision },
+      });
+      chart.timeScale().setVisibleLogicalRange({
+        from: Math.max(0, candles.length - VISIBLE_BARS),
+        to: candles.length + 5,
+      });
+      lastRef.current = last ? { ...last } : null;
+      setStatus({ key: requestKey, state: "ready" });
+    };
+
+    const early = onChainOnly(symbol)
+      ? onFirstReading(symbol, (reading) => {
+          if (shown) return;
+          show(
+            stepCandles(
+              [{ time: reading.publishTime, price: reading.price }],
+              granularity,
+              Math.floor(Date.now() / 1000),
+            ),
+          );
+        })
+      : null;
+
+    loadCandles(symbol, granularity, controller.signal)
+      .then(show)
       .catch(() => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || shown) return;
         setStatus({ key: requestKey, state: "error" });
       });
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      early?.();
+    };
   }, [symbol, granularity, attempt]);
 
   useEffect(() => {

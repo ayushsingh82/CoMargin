@@ -19,7 +19,7 @@ import {
   formatSignedUsd,
   formatUsd,
 } from "@/lib/format";
-import { FAUCET_AMOUNT, isDemoMarket } from "@/lib/chain/deployment";
+import { FAUCET_AMOUNT, MAX_PRICE_AGE, isDemoMarket } from "@/lib/chain/deployment";
 import { STALE_AFTER, oracleAge, staleMarkets, useChain } from "@/lib/chain/store";
 import { change24h, priceMap, useMarket, useQuote } from "@/lib/market/store";
 import { TOKENS } from "@/lib/tokens";
@@ -31,6 +31,7 @@ import {
   legPnlAt,
   previewDraft,
   sanitizeDecimal,
+  triggerFillNote,
   triggerIssue,
   type DraftPreview,
   type TriggerIssue,
@@ -83,7 +84,7 @@ function OracleNote({ symbol, change }: { symbol: string; change: number | null 
   const chain = useAccountMode() === "chain";
   const now = useNow();
   const age = now ? oracleAge(reading, now) : null;
-  const stale = chain && age != null && age > STALE_AFTER;
+  const stale = age != null && age > STALE_AFTER;
   if (isDemoMarket(symbol)) {
     return (
       <p className={cn("font-mono text-[10px]", stale ? "text-warning" : "text-faint")}>
@@ -91,7 +92,7 @@ function OracleNote({ symbol, change }: { symbol: string; change: number | null 
       </p>
     );
   }
-  if (stale && age != null) {
+  if (chain && stale && age != null) {
     return <p className="font-mono text-[10px] text-warning">oracle {formatAge(age)} old</p>;
   }
   return (
@@ -183,6 +184,7 @@ export function draftIssues(draft: Draft, preview: DraftPreview) {
 
 function DraftTriggers({ draft, preview }: { draft: Draft; preview: DraftPreview }) {
   const updateDraft = useUi((state) => state.updateDraft);
+  const demo = useAccountMode() === "demo";
   const [mode, setMode] = useState<"basket" | "legs">("basket");
   const issues = draftIssues(draft, preview);
   const room = preview.margin - preview.maintenance;
@@ -249,7 +251,7 @@ function DraftTriggers({ draft, preview }: { draft: Draft; preview: DraftPreview
                     value={draft.legTp[index]}
                     onChange={(value) => setLeg("legTp", index, value)}
                     issue={issues[index * 2]}
-                    help={tpPnl != null ? `${formatSignedUsd(tpPnl)} on this leg` : undefined}
+                    help={tpPnl != null ? `est. ${formatSignedUsd(tpPnl)} on this leg` : undefined}
                   />
                   <TriggerInput
                     label="SL price"
@@ -257,7 +259,7 @@ function DraftTriggers({ draft, preview }: { draft: Draft; preview: DraftPreview
                     value={draft.legSl[index]}
                     onChange={(value) => setLeg("legSl", index, value)}
                     issue={issues[index * 2 + 1]}
-                    help={slPnl != null ? `${formatSignedUsd(slPnl)} on this leg` : undefined}
+                    help={slPnl != null ? `est. ${formatSignedUsd(slPnl)} on this leg` : undefined}
                   />
                 </div>
               </div>
@@ -268,6 +270,7 @@ function DraftTriggers({ draft, preview }: { draft: Draft; preview: DraftPreview
           </p>
         </div>
       )}
+      <p className="text-[11px] leading-snug text-faint">{triggerFillNote(!demo)}</p>
     </div>
   );
 }
@@ -456,19 +459,46 @@ function ReviewDialog({
   );
 }
 
+type StaleLeg = { symbol: string; demo: boolean; age: number | null };
+
+const PRICE_LIMIT = MAX_PRICE_AGE % 60 === 0 ? `${MAX_PRICE_AGE / 60} minute` : `${MAX_PRICE_AGE} second`;
+
+const pausedText = (items: StaleLeg[]) => {
+  const ages = items.map((item) => (item.age == null ? null : formatAge(item.age)));
+  const lead =
+    ages[0] != null && ages.every((age) => age === ages[0])
+      ? `${items.map((item) => item.symbol).join(" and ")} ${items.length > 1 ? "were" : "was"} last priced ${ages[0]} ago`
+      : items
+          .map((item, index) => `${item.symbol} ${ages[index] == null ? "has no price yet" : `was last priced ${ages[index]} ago`}`)
+          .join(", ");
+  return `${lead}. Demo markets only move when the team posts a price with its admin key.`;
+};
+
 function Assist({
   mode,
   lowSol,
   needsUsdc,
   stale,
+  paused,
 }: {
   mode: AccountMode;
   lowSol: boolean;
   needsUsdc: boolean;
-  stale: { symbol: string; demo: boolean; age: number | null }[];
+  stale: StaleLeg[];
+  paused: StaleLeg[];
 }) {
   const faucet = useFaucet();
-  if (mode !== "chain") return null;
+  if (mode !== "chain") {
+    if (paused.length === 0) return null;
+    return (
+      <p className="mb-3 rounded-lg bg-warning/10 px-3 py-2 text-[12px] leading-snug text-warning">
+        {pausedText(paused)}{" "}
+        {mode === "demo"
+          ? `A demo basket on ${paused.length > 1 ? "them" : "it"} stays flat until the next one.`
+          : `That is past the program's ${PRICE_LIMIT} limit, so on-chain trades pause until the next one.`}
+      </p>
+    );
+  }
   if (lowSol) {
     return (
       <div className="mb-3 rounded-lg bg-warning/10 px-3 py-2 text-[12px] leading-snug text-warning">
@@ -493,19 +523,22 @@ function Assist({
   }
   const demo = stale.filter((item) => item.demo);
   if (demo.length > 0) {
-    const ages = demo.map((item) => `${item.symbol} ${item.age == null ? "has no price" : `was set ${formatAge(item.age)} ago`}`);
     return (
       <p className="mb-3 rounded-lg bg-warning/10 px-3 py-2 text-[12px] leading-snug text-warning">
-        {ages.join(", ")}. Demo markets move only when the team pushes a price, and the program needs one under 2 minutes old.
+        {pausedText(demo)} That is past the program&apos;s {PRICE_LIMIT} limit, so trading pauses until the next one.
       </p>
     );
   }
   if (stale.length > 0) {
+    const names = stale.map((item) => item.symbol).join(" and ");
+    const age = stale[0].age;
     return (
       <p className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[12px] leading-snug text-muted-foreground">
-        The devnet {stale.map((item) => item.symbol).join(" and ")} oracle is{" "}
-        {stale[0].age == null ? "loading" : `${formatAge(stale[0].age)} old`}. The program needs a price under 2 minutes old,
-        so this unlocks on the next update.
+        {age == null
+          ? `Loading the on-chain ${names} price.`
+          : `The on-chain ${names} price is ${age < 600 ? `${age}s` : formatAge(age)} old, ${
+              age > MAX_PRICE_AGE ? "past" : "too close to"
+            } the program's ${PRICE_LIMIT} limit, so this unlocks on the next devnet update.`}
       </p>
     );
   }
@@ -553,6 +586,12 @@ export function OrderPanel({ className }: { className?: string }) {
           age: oracleAge(oracles[item.symbol], now),
         }))
       : [];
+  const paused = now
+    ? draft.symbols.flatMap((symbol) => {
+        const age = oracleAge(oracles[symbol], now);
+        return isDemoMarket(symbol) && age != null && age > STALE_AFTER ? [{ symbol, demo: true, age }] : [];
+      })
+    : [];
   const lowSol = mode === "chain" && lamports != null && lamports < OPEN_LAMPORTS;
   const needsUsdc = mode === "chain" && balance != null && preview.margin > balance;
 
@@ -765,7 +804,7 @@ export function OrderPanel({ className }: { className?: string }) {
       </div>
 
       <div className="border-t border-border p-4">
-        <Assist mode={mode} lowSol={lowSol} needsUsdc={needsUsdc} stale={stale} />
+        <Assist mode={mode} lowSol={lowSol} needsUsdc={needsUsdc} stale={stale} paused={paused} />
         {!accountReady ? (
           <Button size="lg" className="w-full" onClick={() => setWalletOpen(true)}>
             Connect wallet

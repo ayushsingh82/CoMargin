@@ -55,6 +55,7 @@ const priceOrNull = (value: bigint) => (value > 0n ? toNumber(value) : null);
 export function toUiBasket(basket: ChainBasket): Basket {
   return {
     id: basket.address,
+    symbols: basket.legs.map((leg) => symbolOf(leg.market)),
     side: basket.direction,
     margin: toNumber(basket.collateral),
     deposited: toNumber(basket.deposit),

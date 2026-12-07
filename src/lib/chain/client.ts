@@ -28,6 +28,7 @@ import {
   RPC_URL,
   USDC_MINT,
   VAULT,
+  isMirroredMarket,
   type MarketRef,
 } from "./deployment";
 
@@ -40,26 +41,43 @@ export function createClient(connection: Connection): BasketClient {
   return new Program<BasketIdl>(idl, { connection } as Provider);
 }
 
+let reads: Connection | null = null;
+export const readConnection = () =>
+  (reads ??= new Connection(RPC_URL, { commitment: "confirmed", disableRetryOnRateLimit: true }));
+
 let shared: BasketClient | null = null;
-const coder = () => (shared ??= createClient(new Connection(RPC_URL, "confirmed"))).coder;
+export const readClient = () => (shared ??= createClient(readConnection()));
+const coder = () => readClient().coder;
 
 const bn = (value: bigint | number) => new BN(value.toString());
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-let historyConnection: Connection | null = null;
-const history = () =>
-  (historyConnection ??= new Connection(RPC_URL, { commitment: "confirmed", disableRetryOnRateLimit: true }));
+const RATE_LIMITED = /\b429\b|too many requests/i;
+const TRANSIENT =
+  /\b429\b|too many requests|\b50[0234]\b|failed to fetch|fetch failed|networkerror|network request failed|load failed|timed? ?out|socket hang up|econnreset|node is (behind|unhealthy)/i;
 
-const RATE_LIMITED = /429|too many requests/i;
+export const isRateLimited = (error: unknown) => RATE_LIMITED.test(String(error));
+export const isTransient = (error: unknown) => TRANSIENT.test(String(error));
 
-async function patient<T>(task: () => Promise<T>): Promise<T> {
+export type Patience = {
+  attempts?: number;
+  retry?: (error: unknown) => boolean;
+  onRetry?: (attempt: number, error: unknown) => void;
+  alive?: () => boolean;
+  maxDelay?: number;
+};
+
+export async function patient<T>(task: () => Promise<T>, options: Patience = {}): Promise<T> {
+  const { attempts = 4, retry = isRateLimited, onRetry, alive = () => true, maxDelay = 8_000 } = options;
   for (let attempt = 0; ; attempt++) {
     try {
       return await task();
     } catch (error) {
-      if (attempt >= 4 || !RATE_LIMITED.test(String(error))) throw error;
-      await pause(1_000 * 2 ** attempt);
+      if (attempt >= attempts || !alive() || !retry(error)) throw error;
+      onRetry?.(attempt, error);
+      await pause(Math.min(maxDelay, 1_000 * 2 ** attempt));
+      if (!alive()) throw error;
     }
   }
 }
@@ -73,18 +91,23 @@ function serial<T>(task: () => Promise<T>): Promise<T> {
 }
 
 const TX_OPTIONS = { commitment: "confirmed", maxSupportedTransactionVersion: 0 } as const;
-const TX_CHUNK = 4;
+const TX_WINDOW_MS = 10_000;
+const TX_PER_WINDOW = 8;
+const txStarts: number[] = [];
 
-const fetchTransaction = (signature: string) => serial(() => history().getTransaction(signature, TX_OPTIONS));
-
-async function fetchTransactions(signatures: string[]) {
-  const results = [];
-  for (let start = 0; start < signatures.length; start += TX_CHUNK) {
-    const chunk = signatures.slice(start, start + TX_CHUNK);
-    results.push(...(await serial(() => history().getTransactions(chunk, TX_OPTIONS))));
+async function getTransaction(signature: string, limit = TX_PER_WINDOW) {
+  for (;;) {
+    const now = Date.now();
+    while (txStarts.length > 0 && now - txStarts[0] >= TX_WINDOW_MS) txStarts.shift();
+    if (txStarts.length < limit) break;
+    await pause(TX_WINDOW_MS - (now - txStarts[0]) + 50);
   }
-  return results;
+  txStarts.push(Date.now());
+  return readConnection().getTransaction(signature, TX_OPTIONS);
 }
+
+const fetchTransaction = (signature: string) => serial(() => getTransaction(signature));
+
 const view = (data: Uint8Array) => new DataView(data.buffer, data.byteOffset, data.byteLength);
 
 export const BASKET_ACCOUNT_SIZE = 238;
@@ -305,10 +328,14 @@ function customCode(error: unknown): number | null {
 export function staleMessage(stale: StaleMarket[]) {
   const limit = MAX_PRICE_AGE >= 120 ? `${Math.round(MAX_PRICE_AGE / 60)} minutes` : `${MAX_PRICE_AGE} seconds`;
   const demo = stale.filter((market) => market.demo).map((market) => market.symbol);
-  const pyth = stale.filter((market) => !market.demo).map((market) => market.symbol);
+  const mirrored = stale.filter((market) => !market.demo && isMirroredMarket(market.symbol)).map((market) => market.symbol);
+  const pyth = stale.filter((market) => !market.demo && !isMirroredMarket(market.symbol)).map((market) => market.symbol);
   const verb = (names: string[]) => `${names.join(" and ")} ${names.length > 1 ? "prices are" : "price is"}`;
   if (pyth.length > 0) {
     return `${verb(pyth)} more than ${limit} old on Pyth devnet. Devnet feeds sometimes pause; pick another market or try again later.`;
+  }
+  if (mirrored.length > 0) {
+    return `${verb(mirrored)} more than ${limit} old. The team's keeper copies these prices from Coinbase onto the chain, so trading pauses until its next update.`;
   }
   if (demo.length > 0) {
     return `${verb(demo)} more than ${limit} old. Demo markets only move when the team pushes a new price, so trading pauses until the next update.`;
@@ -327,6 +354,9 @@ export function explainError(error: unknown, logs: string[], stale: StaleMarket[
   if (known) {
     if (known.name === "StalePrice") return staleMessage(stale);
     return FRIENDLY[known.name] ?? known.msg ?? known.name;
+  }
+  if (code === 0 && /already in use/i.test(text)) {
+    return "A basket with this id already exists on chain. If you just opened one, check Baskets first; otherwise try again, since each attempt picks a new id.";
   }
   if (code === 3012) return "Get test USDC from the faucet first, so your wallet has a USDC account.";
   if (code === 1 && text.includes("insufficient funds")) return "Not enough test USDC in your wallet.";
@@ -451,7 +481,7 @@ export async function fetchBasketActivity(
   limit = 4,
 ): Promise<BasketActivity[]> {
   const signatures = (
-    await serial(() => history().getSignaturesForAddress(basket, { limit }, "confirmed"))
+    await serial(() => readConnection().getSignaturesForAddress(basket, { limit }, "confirmed"))
   ).filter((entry) => !entry.err);
   const activity: BasketActivity[] = [];
   for (const entry of signatures) {
@@ -518,14 +548,20 @@ function mockPriceFrom(data: Uint8Array): bigint | null {
 
 export type PricePoint = { time: number; price: number };
 
-const HISTORY_KEY = "basket-mock-history-v1";
+const HISTORY_KEY = "basket-mock-history-v2";
+const LEGACY_HISTORY_KEY = "basket-mock-history-v1";
 const HISTORY_POINTS = 120;
-const HISTORY_TTL = 30_000;
+const HISTORY_SIGNATURES = 25;
+const HISTORY_FETCHES = 6;
+const HISTORY_GAP_MS = 500;
+const HISTORY_TX_PER_WINDOW = 5;
+const HISTORY_RETRY_MS = 30_000;
 
-type StoredHistory = { newest: string | null; points: [number, number][] };
+type StoredHistory = Record<string, [number, number[]]>;
 
 function readHistories(): Record<string, StoredHistory> {
   try {
+    localStorage.removeItem(LEGACY_HISTORY_KEY);
     return JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "{}") as Record<string, StoredHistory>;
   } catch {
     return {};
@@ -533,20 +569,30 @@ function readHistories(): Record<string, StoredHistory> {
 }
 
 function writeHistory(oracle: string, value: StoredHistory) {
+  const newest = Object.entries(value)
+    .sort(([, left], [, right]) => right[0] - left[0])
+    .slice(0, HISTORY_POINTS);
   try {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify({ ...readHistories(), [oracle]: value }));
+    localStorage.setItem(HISTORY_KEY, JSON.stringify({ ...readHistories(), [oracle]: Object.fromEntries(newest) }));
   } catch {}
 }
 
-const histories = new Map<string, { at: number; points: Promise<PricePoint[]> }>();
+const historyPoints = (stored: StoredHistory): PricePoint[] =>
+  Object.values(stored)
+    .flatMap(([time, prices]) => prices.map((price) => ({ time, price })))
+    .sort((left, right) => left.time - right.time)
+    .slice(-HISTORY_POINTS);
+
+const histories = new Map<string, Promise<PricePoint[]>>();
 
 export function fetchMockHistory(oracle: PublicKey): Promise<PricePoint[]> {
   const key = oracle.toBase58();
-  const cached = histories.get(key);
-  if (cached && Date.now() - cached.at < HISTORY_TTL) return cached.points.then((points) => [...points]);
-  const points = loadMockHistory(key, oracle);
-  histories.set(key, { at: Date.now(), points });
-  points.catch(() => histories.delete(key));
+  let points = histories.get(key);
+  if (!points) {
+    points = loadMockHistory(key, oracle);
+    histories.set(key, points);
+    points.catch(() => setTimeout(() => histories.delete(key), HISTORY_RETRY_MS));
+  }
   return points.then((items) => [...items]);
 }
 
@@ -565,25 +611,37 @@ function mockPoints(oracle: PublicKey, transaction: VersionedTransactionResponse
 }
 
 async function loadMockHistory(key: string, oracle: PublicKey): Promise<PricePoint[]> {
-  const stored = readHistories()[key] ?? { newest: null, points: [] };
-  const known = stored.points.map(([time, price]) => ({ time, price }));
+  const stored: StoredHistory = { ...readHistories()[key] };
+  let signatures;
   try {
-    const signatures = await serial(() =>
-      history().getSignaturesForAddress(oracle, { limit: 10, until: stored.newest ?? undefined }, "confirmed"),
+    signatures = await patient(
+      () => readConnection().getSignaturesForAddress(oracle, { limit: HISTORY_SIGNATURES }, "confirmed"),
+      { attempts: 2 },
     );
-    const usable = signatures.filter((entry) => !entry.err && entry.blockTime);
-    const transactions = await fetchTransactions(usable.map((entry) => entry.signature));
-    const fresh = usable.flatMap((entry, index) => mockPoints(oracle, transactions[index], entry.blockTime ?? 0));
-    const points = [...known, ...fresh].sort((left, right) => left.time - right.time).slice(-HISTORY_POINTS);
-    writeHistory(key, {
-      newest: signatures[0]?.signature ?? stored.newest,
-      points: points.map((point) => [point.time, point.price]),
-    });
-    return points;
   } catch (error) {
-    if (known.length > 0) return known;
+    if (Object.keys(stored).length > 0) return historyPoints(stored);
     throw error;
   }
+  const missing = signatures
+    .filter((entry) => !entry.err && entry.blockTime && !(entry.signature in stored))
+    .slice(0, HISTORY_FETCHES);
+  let added = false;
+  for (const entry of missing) {
+    let transaction: VersionedTransactionResponse | null;
+    try {
+      transaction = await getTransaction(entry.signature, HISTORY_TX_PER_WINDOW);
+    } catch {
+      break;
+    }
+    if (transaction) {
+      const time = entry.blockTime ?? 0;
+      stored[entry.signature] = [time, mockPoints(oracle, transaction, time).map((point) => point.price)];
+      added = true;
+    }
+    await pause(HISTORY_GAP_MS);
+  }
+  if (added) writeHistory(key, stored);
+  return historyPoints(stored);
 }
 
 export function stepCandles(points: PricePoint[], granularity: number, now: number, maxBars = 1500): Candle[] {

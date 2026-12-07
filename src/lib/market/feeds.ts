@@ -9,6 +9,7 @@ export type FeedHandle = {
 
 const COINBASE_WS = "wss://ws-feed.exchange.coinbase.com";
 const COINBASE_REST = "https://api.exchange.coinbase.com";
+const SILENT_MS = 10_000;
 
 type CoinbaseTicker = {
   type: string;
@@ -35,21 +36,26 @@ export function connectCoinbase(
   const products = symbols
     .map((symbol) => TOKEN_MAP[symbol]?.coinbase)
     .filter((product): product is string => Boolean(product));
+  if (products.length === 0) return { stop: () => {} };
   let socket: WebSocket | null = null;
   let stopped = false;
   let attempts = 0;
+  let heard = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const open = () => {
-    socket = new WebSocket(COINBASE_WS);
-    socket.onopen = () => {
+    const current = new WebSocket(COINBASE_WS);
+    socket = current;
+    heard = Date.now();
+    current.onopen = () => {
       attempts = 0;
-      socket?.send(
-        JSON.stringify({ type: "subscribe", product_ids: products, channels: ["ticker"] }),
+      current.send(
+        JSON.stringify({ type: "subscribe", product_ids: products, channels: ["ticker", "heartbeat"] }),
       );
       onStatus(true);
     };
-    socket.onmessage = (event) => {
+    current.onmessage = (event) => {
+      heard = Date.now();
       let message: CoinbaseTicker;
       try {
         message = JSON.parse(String(event.data));
@@ -71,14 +77,23 @@ export function connectCoinbase(
         updatedAt: message.time ? Date.parse(message.time) : Date.now(),
       });
     };
-    socket.onclose = () => {
+    current.onclose = () => {
+      if (stopped || socket !== current) return;
       onStatus(false);
-      if (stopped) return;
       attempts += 1;
       timer = setTimeout(open, Math.min(15_000, 600 * 2 ** attempts));
     };
-    socket.onerror = () => socket?.close();
+    current.onerror = () => current.close();
   };
+
+  const watchdog = setInterval(() => {
+    if (stopped || socket?.readyState !== WebSocket.OPEN || Date.now() - heard < SILENT_MS) return;
+    const dead = socket;
+    socket = null;
+    dead.close();
+    onStatus(false);
+    open();
+  }, 2_500);
 
   timer = setTimeout(open, 0);
 
@@ -86,6 +101,7 @@ export function connectCoinbase(
     stop: () => {
       stopped = true;
       clearTimeout(timer);
+      clearInterval(watchdog);
       socket?.close();
     },
   };
@@ -109,6 +125,7 @@ export function connectPyth(
   const query = ids.map((id) => `ids=${id}`).join("&");
   let controller = new AbortController();
   let stopped = false;
+  let heard = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let settle: (ok: boolean) => void = () => {};
   const ready = new Promise<boolean>((resolve) => {
@@ -149,12 +166,15 @@ export function connectPyth(
         settle(false);
         return;
       }
+      if (stopped) return;
       onStatus(false);
-      if (!stopped) timer = setTimeout(() => run(false), 3_000);
+      timer = setTimeout(() => run(false), 3_000);
       return;
     }
     if (first) settle(true);
+    if (stopped) return;
     onStatus(true);
+    heard = Date.now();
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
@@ -163,6 +183,7 @@ export function connectPyth(
       while (!stopped) {
         const { value, done } = await reader.read();
         if (done) break;
+        heard = Date.now();
         buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
         let boundary = buffer.indexOf("\n\n");
         while (boundary >= 0) {
@@ -172,9 +193,17 @@ export function connectPyth(
         }
       }
     } catch {}
+    if (stopped) return;
     onStatus(false);
-    if (!stopped) timer = setTimeout(() => run(false), 1_500);
+    timer = setTimeout(() => run(false), 1_500);
   };
+
+  const watchdog = setInterval(() => {
+    if (heard && Date.now() - heard > SILENT_MS) {
+      heard = 0;
+      controller.abort();
+    }
+  }, 2_500);
 
   run(true);
 
@@ -183,6 +212,7 @@ export function connectPyth(
     stop: () => {
       stopped = true;
       clearTimeout(timer);
+      clearInterval(watchdog);
       controller.abort();
     },
   };

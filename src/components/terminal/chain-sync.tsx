@@ -8,7 +8,6 @@ import { toNumber } from "@/lib/basket/basketMath";
 import type { Basket as ChainBasket } from "@/lib/basket/types";
 import {
   BASKET_ACCOUNT_SIZE,
-  createClient,
   decodeBasket,
   decodeOracle,
   decodeTokenAmount,
@@ -18,13 +17,17 @@ import {
   fetchBaskets,
   fetchConfig,
   fetchMarkets,
+  readClient,
+  readConnection,
   settlementOf,
   usdcAccount,
 } from "@/lib/chain/client";
-import { MARKETS, MARKET_BY_ADDRESS, PROGRAM_ID } from "@/lib/chain/deployment";
+import { MARKETS, MARKET_BY_ADDRESS, PROGRAM_ID, isDemoMarket } from "@/lib/chain/deployment";
+import { keepFresh, once } from "@/lib/chain/poll";
 import { resetWallet, saveSettlement, sortBaskets, useChain } from "@/lib/chain/store";
 import { formatPrice, formatSignedUsd } from "@/lib/format";
 import { useMarket } from "@/lib/market/store";
+import { TOKEN_MAP } from "@/lib/tokens";
 import { viewTx } from "./tx-toast";
 
 const ORACLE_POLL_MS = 15_000;
@@ -34,6 +37,12 @@ const MARKET_POLL_MS = 60_000;
 const symbolOf = (market: string) => MARKET_BY_ADDRESS[market]?.symbol ?? "?";
 const pairOf = (basket: ChainBasket) => basket.legs.map((leg) => symbolOf(leg.market)).join(" + ");
 const sideOf = (basket: ChainBasket) => (basket.direction === "long" ? "long" : "short");
+
+function hasLiveFeed(symbol: string) {
+  const token = TOKEN_MAP[symbol];
+  if (!token || isDemoMarket(symbol)) return false;
+  return Boolean(token.coinbase || (token.pythId && useMarket.getState().source === "pyth"));
+}
 
 function closedByKeeper(before: ChainBasket, after: ChainBasket) {
   if (before.status !== "open") return false;
@@ -81,24 +90,44 @@ async function announce(before: ChainBasket, after: ChainBasket) {
   });
 }
 
-function reconcile(owner: string, incoming: ChainBasket[], full: boolean) {
+function reconcile(owner: string, incoming: ChainBasket[], before?: ChainBasket[]) {
   const state = useChain.getState();
   if (state.owner !== owner) return;
-  const previous = new Map(state.baskets.map((basket) => [basket.address, basket]));
-  for (const basket of incoming) {
-    const before = previous.get(basket.address);
-    if (before && closedByKeeper(before, basket) && !state.busy[basket.address]) {
-      void announce(before, basket);
+  const current = new Map(state.baskets.map((basket) => [basket.address, basket]));
+  const untouched = before ? new Set(before) : null;
+  const fresh = incoming.filter((basket) => {
+    const known = current.get(basket.address);
+    return !known || !untouched || untouched.has(known);
+  });
+  for (const basket of fresh) {
+    const known = current.get(basket.address);
+    if (known && closedByKeeper(known, basket) && !state.busy[basket.address]) {
+      void announce(known, basket);
     }
   }
-  const merged = full
-    ? incoming
-    : [
-        ...incoming,
-        ...state.baskets.filter((basket) => !incoming.some((item) => item.address === basket.address)),
-      ];
-  useChain.setState({ baskets: sortBaskets(merged), basketsReady: full || state.basketsReady });
+  const updated = new Set(fresh.map((basket) => basket.address));
+  const merged = [...fresh, ...state.baskets.filter((basket) => !updated.has(basket.address))];
+  useChain.setState({ baskets: sortBaskets(merged), basketsReady: state.basketsReady || before != null });
 }
+
+function applyOracle(index: number, data: Uint8Array | null | undefined) {
+  const market = MARKETS[index];
+  const reading = data ? decodeOracle(market, data) : null;
+  if (!reading) return;
+  const previous = useChain.getState().oracles[market.symbol];
+  if (previous && previous.publishTime === reading.publishTime && previous.price === reading.price) return;
+  useChain.setState((state) => ({ oracles: { ...state.oracles, [market.symbol]: reading } }));
+  if (!hasLiveFeed(market.symbol)) {
+    useMarket.getState().apply({
+      [market.symbol]: { price: reading.price, updatedAt: reading.publishTime * 1000 },
+    });
+  }
+}
+
+const usdcFrom = (data: Uint8Array | null | undefined) => {
+  const exists = Boolean(data && data.length >= 72);
+  return { usdc: exists && data ? decodeTokenAmount(data) : 0n, hasUsdcAccount: exists };
+};
 
 const settling = new Set<string>();
 
@@ -109,53 +138,43 @@ export function ChainSync() {
   const baskets = useChain((state) => state.baskets);
 
   useEffect(() => {
-    let alive = true;
-    const client = createClient(connection);
-    const load = () =>
-      Promise.all([fetchConfig(client), fetchMarkets(client)])
-        .then(([config, markets]) => {
-          if (alive) useChain.setState({ config, markets });
-        })
-        .catch(() => {});
-    void load();
-    const timer = setInterval(load, MARKET_POLL_MS);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [connection]);
+    const client = readClient();
+    return keepFresh("markets", MARKET_POLL_MS, async (alive) => {
+      const [config, markets] = await Promise.all([
+        once("config", () => fetchConfig(client)),
+        once("markets", () => fetchMarkets(client)),
+      ]);
+      if (alive()) useChain.setState({ config, markets });
+    });
+  }, []);
+
+  useEffect(
+    () =>
+      keepFresh("oracles", ORACLE_POLL_MS, async (alive) => {
+        const infos = await once("oracles", () =>
+          readConnection().getMultipleAccountsInfo(
+            MARKETS.map((market) => market.oracle),
+            "confirmed",
+          ),
+        );
+        if (alive()) infos.forEach((info, index) => applyOracle(index, info?.data));
+      }),
+    [],
+  );
 
   useEffect(() => {
     let alive = true;
-    const apply = (index: number, data: Uint8Array | null | undefined) => {
-      const market = MARKETS[index];
-      const reading = data ? decodeOracle(market, data) : null;
-      if (!alive || !reading) return;
-      const previous = useChain.getState().oracles[market.symbol];
-      if (previous && previous.publishTime === reading.publishTime && previous.price === reading.price) return;
-      useChain.setState((state) => ({ oracles: { ...state.oracles, [market.symbol]: reading } }));
-      if (market.oracleKind === "mock") {
-        useMarket.getState().apply({
-          [market.symbol]: { price: reading.price, updatedAt: reading.publishTime * 1000 },
-        });
-      }
-    };
-    const load = () =>
-      connection
-        .getMultipleAccountsInfo(
-          MARKETS.map((market) => market.oracle),
-          "confirmed",
-        )
-        .then((infos) => infos.forEach((info, index) => apply(index, info?.data)))
-        .catch(() => {});
-    void load();
-    const timer = setInterval(load, ORACLE_POLL_MS);
     const subscriptions = MARKETS.map((market, index) =>
-      connection.onAccountChange(market.oracle, (info) => apply(index, info.data), "confirmed"),
+      connection.onAccountChange(
+        market.oracle,
+        (info) => {
+          if (alive) applyOracle(index, info.data);
+        },
+        "confirmed",
+      ),
     );
     return () => {
       alive = false;
-      clearInterval(timer);
       subscriptions.forEach((id) => void connection.removeAccountChangeListener(id).catch(() => {}));
     };
   }, [connection]);
@@ -163,42 +182,50 @@ export function ChainSync() {
   useEffect(() => {
     resetWallet(owner);
     if (!owner) return;
+    const key = new PublicKey(owner);
+    const ata = usdcAccount(key);
+    const client = readClient();
+
+    const stopBalances = keepFresh("balances", BASKET_POLL_MS, async (alive) => {
+      const before = useChain.getState();
+      const [wallet, token] = await once(`balances:${owner}`, () =>
+        readConnection().getMultipleAccountsInfo([key, ata], "confirmed"),
+      );
+      const state = useChain.getState();
+      if (!alive() || state.owner !== owner) return;
+      useChain.setState({
+        ...(state.lamports === before.lamports ? { lamports: wallet?.lamports ?? 0 } : {}),
+        ...(state.usdc === before.usdc ? usdcFrom(token?.data) : {}),
+      });
+    });
+    const stopBaskets = keepFresh("baskets", BASKET_POLL_MS, async (alive) => {
+      const before = useChain.getState().baskets;
+      const list = await once(`baskets:${owner}`, () => fetchBaskets(client, key));
+      if (alive()) reconcile(owner, list, before);
+    });
+
+    return () => {
+      stopBalances();
+      stopBaskets();
+    };
+  }, [owner]);
+
+  useEffect(() => {
+    if (!owner) return;
     let alive = true;
     const key = new PublicKey(owner);
-    const client = createClient(connection);
-    const ata = usdcAccount(key);
-
-    const applyUsdc = (data: Uint8Array | null | undefined) => {
-      if (!alive) return;
-      const exists = Boolean(data && data.length >= 72);
-      useChain.setState({ usdc: exists && data ? decodeTokenAmount(data) : 0n, hasUsdcAccount: exists });
-    };
-    const loadBalances = () => {
-      connection
-        .getAccountInfo(ata, "confirmed")
-        .then((info) => applyUsdc(info?.data ?? null))
-        .catch(() => {});
-      connection
-        .getBalance(key, "confirmed")
-        .then((lamports) => {
-          if (alive) useChain.setState({ lamports });
-        })
-        .catch(() => {});
-    };
-    const loadBaskets = () =>
-      fetchBaskets(client, key)
-        .then((list) => {
-          if (alive) reconcile(owner, list, true);
-        })
-        .catch(() => {});
-
-    loadBalances();
-    void loadBaskets();
-    const usdcSubscription = connection.onAccountChange(ata, (info) => applyUsdc(info.data), "confirmed");
+    const mine = () => alive && useChain.getState().owner === owner;
+    const usdcSubscription = connection.onAccountChange(
+      usdcAccount(key),
+      (info) => {
+        if (mine()) useChain.setState(usdcFrom(info.data));
+      },
+      "confirmed",
+    );
     const solSubscription = connection.onAccountChange(
       key,
       (info) => {
-        if (alive) useChain.setState({ lamports: info.lamports });
+        if (mine()) useChain.setState({ lamports: info.lamports });
       },
       "confirmed",
     );
@@ -207,7 +234,7 @@ export function ChainSync() {
       ({ accountId, accountInfo }) => {
         if (!alive) return;
         try {
-          reconcile(owner, [decodeBasket(accountId, accountInfo.data)], false);
+          reconcile(owner, [decodeBasket(accountId, accountInfo.data)]);
         } catch {}
       },
       {
@@ -215,14 +242,9 @@ export function ChainSync() {
         filters: [{ dataSize: BASKET_ACCOUNT_SIZE }, { memcmp: { offset: 8, bytes: owner } }],
       },
     );
-    const timer = setInterval(() => {
-      loadBalances();
-      void loadBaskets();
-    }, BASKET_POLL_MS);
 
     return () => {
       alive = false;
-      clearInterval(timer);
       void connection.removeAccountChangeListener(usdcSubscription).catch(() => {});
       void connection.removeAccountChangeListener(solSubscription).catch(() => {});
       void connection.removeProgramAccountChangeListener(basketSubscription).catch(() => {});
@@ -230,6 +252,8 @@ export function ChainSync() {
   }, [connection, owner]);
 
   useEffect(() => {
+    const state = useChain.getState();
+    if (!owner || state.owner !== owner || state.baskets !== baskets) return;
     const missing = baskets.filter(
       (basket) =>
         basket.status !== "open" && !useChain.getState().settlements[basket.address] && !settling.has(basket.address),
@@ -253,7 +277,7 @@ export function ChainSync() {
     return () => {
       alive = false;
     };
-  }, [baskets]);
+  }, [baskets, owner]);
 
   return null;
 }

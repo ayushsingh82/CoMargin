@@ -287,10 +287,10 @@ export function MainView({ className }: { className?: string }) {
         )}
         {basket && (
           <div className="ml-auto flex min-w-0 items-center gap-2 rounded-lg bg-primary/10 py-1 pl-2 pr-1 text-[12px] text-primary">
-            <PairIcon symbols={basket.legs.map((leg) => leg.symbol)} size={14} />
+            <PairIcon symbols={basket.symbols} size={14} />
             <span className="truncate font-medium">
               <span className="hidden sm:inline">Viewing </span>
-              {basket.legs.map((leg) => leg.symbol).join(" + ")} {basket.side}
+              {basket.symbols.join(" + ")} {basket.side}
             </span>
             <button
               type="button"
