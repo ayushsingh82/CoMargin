@@ -308,17 +308,17 @@ export function PriceChart({
 
   return (
     <div className={cn("relative min-h-0", className)}>
-      <div ref={containerRef} className="absolute inset-0" />
+      <div ref={containerRef} className="absolute inset-y-0 left-4 right-0 sm:left-5" />
       <a
         href={site.tradingView}
         target="_blank"
         rel="noreferrer"
-        className="absolute bottom-8 left-3 z-10 font-mono text-[9px] text-muted-foreground/60 hover:text-muted-foreground"
+        className="absolute bottom-8 left-4 z-10 sm:left-5 rounded bg-surface px-1 font-mono text-[9px] text-muted-foreground/60 hover:text-muted-foreground"
       >
         Charts by TradingView
       </a>
       {hover && (
-        <div className="pointer-events-none absolute left-3 top-1 z-10 flex gap-2.5 font-mono text-[10px] text-muted-foreground">
+        <div className="pointer-events-none absolute left-4 top-1 z-10 sm:left-5 flex gap-2.5 font-mono text-[10px] text-muted-foreground">
           <span>O <span className="text-foreground">{formatPrice(hover.open)}</span></span>
           <span>H <span className="text-foreground">{formatPrice(hover.high)}</span></span>
           <span>L <span className="text-foreground">{formatPrice(hover.low)}</span></span>

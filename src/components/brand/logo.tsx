@@ -3,30 +3,39 @@ import { cn } from "@/lib/utils";
 
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 32 32" aria-hidden className={cn("size-6", className)}>
-      <circle cx="11.6" cy="12.2" r="5.4" fill="var(--leg-a)" />
-      <circle cx="20.4" cy="12.2" r="5.4" fill="var(--leg-b)" />
-      <path
-        d="M3.5 16.4h25l-2.3 9.2a4.2 4.2 0 0 1-4.1 3.2H9.9a4.2 4.2 0 0 1-4.1-3.2z"
-        fill="currentColor"
-      />
-      <path
-        d="M9.2 20.6h13.6"
-        stroke="var(--background)"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        opacity="0.55"
-      />
+    <svg viewBox="4 4 56 56" aria-hidden className={cn("size-6 shrink-0", className)}>
+      <rect x="4" y="4" width="56" height="56" rx="16" fill="var(--primary)" />
+      <path d="M16 16h24v10H26v14H16z" fill="#fff" />
+      <path d="M48 48H24V38h14V24h10z" fill="#fff" opacity="0.65" />
     </svg>
   );
 }
 
-export function Logo({ className, compact }: { className?: string; compact?: boolean }) {
+const mark = { sm: undefined, md: "size-7", lg: "size-8 sm:size-9" };
+const text = { sm: "text-[15px]", md: "text-[17px]", lg: "text-[19px] sm:text-[22px]" };
+
+export function Logo({
+  className,
+  compact,
+  size = "sm",
+}: {
+  className?: string;
+  compact?: boolean;
+  /** "md" is the terminal header, "lg" the landing navbar. */
+  size?: "sm" | "md" | "lg";
+}) {
   return (
     <span className={cn("inline-flex items-center gap-2 text-foreground", className)}>
-      <LogoMark />
+      <LogoMark className={mark[size]} />
       {!compact && (
-        <span className="text-[15px] font-semibold tracking-[-0.02em]">{site.name}</span>
+        <span
+          className={cn(
+            "font-semibold tracking-[-0.02em]",
+            text[size],
+          )}
+        >
+          {site.name}
+        </span>
       )}
     </span>
   );

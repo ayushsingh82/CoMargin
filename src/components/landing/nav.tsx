@@ -29,7 +29,7 @@ export function LandingNav() {
           aria-label="CoMargin home"
           className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
         >
-          <Logo />
+          <Logo size="lg" />
         </Link>
         <nav aria-label="Sections" className="hidden items-center gap-1 md:flex">
           {links.map((link) => (

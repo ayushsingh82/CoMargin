@@ -22,7 +22,7 @@ export function Terminal({ pyth }: { pyth: boolean }) {
       <TerminalHeader />
       <MarketBar />
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-px lg:grid-cols-[minmax(0,1fr)_352px]">
-        <div className="contents lg:grid lg:min-h-0 lg:min-w-0 lg:grid-rows-[minmax(0,1fr)_minmax(200px,34%)] lg:gap-px">
+        <div className="contents lg:grid lg:min-h-0 lg:min-w-0 lg:grid-cols-[minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)_minmax(200px,34%)] lg:gap-px">
           <MainView className="order-1 h-[620px] lg:order-none lg:h-auto" />
           <Positions className="order-3 min-h-72 lg:order-none lg:min-h-0" />
         </div>

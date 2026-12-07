@@ -111,9 +111,9 @@ function SettingsMenu() {
 
 export function TerminalHeader() {
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2 bg-surface px-3 sm:px-4">
+    <header className="flex h-[68px] shrink-0 items-center gap-2 bg-surface px-4 pt-1 sm:px-5">
       <Link href="/" aria-label={`${site.name} home`} className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-        <Logo />
+        <Logo size="md" />
       </Link>
       <nav aria-label="Primary" className="ml-3 hidden items-center gap-1 md:flex">
         <span aria-current="page" className="rounded-md bg-surface-2 px-2.5 py-1 text-[13px] font-medium">

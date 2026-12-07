@@ -40,18 +40,18 @@ export function Showcase() {
           </div>
           <div className="relative aspect-[1440/900] w-full overflow-hidden border-t border-border/70">
             <Image
-              src="/landing/terminal-light.webp"
+              src="/landing/comargin-terminal-light.webp"
+              unoptimized
               alt="The CoMargin trading terminal with a SOL and ETH basket open"
               fill
-              sizes="(min-width: 1280px) 1240px, 100vw"
               className="object-cover object-top dark:hidden"
               priority={false}
             />
             <Image
-              src="/landing/terminal-dark.webp"
+              src="/landing/comargin-terminal-dark.webp"
+              unoptimized
               alt="The CoMargin trading terminal with a SOL and ETH basket open"
               fill
-              sizes="(min-width: 1280px) 1240px, 100vw"
               className="hidden object-cover object-top dark:block"
             />
           </div>

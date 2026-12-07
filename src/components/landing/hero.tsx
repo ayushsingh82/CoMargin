@@ -10,8 +10,6 @@ const step = (index: number) => ({ "--i": index }) as CSSProperties;
 
 const checks = ["Two legs, one margin pool", "TP/SL per leg and per basket", "Every basket is a Solana account"];
 
-const stack = ["Solana", "Anchor", "Pyth Network", "TradingView", "Rare UI", "Aceternity UI"];
-
 export function Hero() {
   return (
     <section className="relative isolate overflow-hidden px-5 pb-12 pt-36 md:pt-44">
@@ -72,23 +70,6 @@ export function Hero() {
         </ul>
       </div>
 
-      <div className="mx-auto mt-20 max-w-[980px] md:mt-28">
-        <LiquidGlass
-          radius={999}
-          bevelDepth={10}
-          scale={28}
-          aberration={2}
-          className="max-md:!rounded-3xl"
-          contentClassName="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 px-6 py-3.5 md:justify-between"
-        >
-          <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-faint">Built with</span>
-          {stack.map((name) => (
-            <span key={name} className="text-[15px] font-semibold tracking-[-0.02em] text-foreground/75">
-              {name}
-            </span>
-          ))}
-        </LiquidGlass>
-      </div>
     </section>
   );
 }
