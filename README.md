@@ -1,4 +1,6 @@
-# Basket Margin Perps
+# CoMargin
+
+**Basket margin perps on Solana.** CoMargin shares margin between the positions you choose, and nothing else.
 
 **Isolated margin, but for a basket.** Pick two tokens, split your margin between them and trade both at 3x. The legs share one margin pool, so profit on one leg protects the other from liquidation, while your basket stays separate from everything else.
 
