@@ -6,7 +6,6 @@ import { ScenarioCompare, type ScenarioPreset } from "@/components/shared/scenar
 import { PairIcon, TokenIcon } from "@/components/ui/token-icon";
 import { Segmented } from "@/components/ui/segmented";
 import {
-  isolatedLiquidationPrice,
   legLiquidationPrice,
   sideSign,
   type Side,
@@ -31,8 +30,6 @@ function basketLegs(basket: Basket, prices: Record<string, number>): ChartLeg[] 
     ];
     const liq = snapshot ? legLiquidationPrice(snapshot, index) : null;
     if (liq) lines.push({ id: "liq", price: liq, tone: "warning", title: "Liq", style: "dashed" });
-    const isolated = isolatedLiquidationPrice(basket.side, leg, leg.marginShare);
-    if (isolated) lines.push({ id: "iso", price: isolated, tone: "short", title: "Iso liq", style: "dotted" });
     if (leg.tp) lines.push({ id: "tp", price: leg.tp, tone: "long", title: "TP", style: "dotted" });
     if (leg.sl) lines.push({ id: "sl", price: leg.sl, tone: "short", title: "SL", style: "dotted" });
     return { symbol: leg.symbol, lines };
@@ -76,7 +73,6 @@ function ChartHeader({ symbol, index, focused }: { symbol: string; index: number
           items={[
             ...(focused ? [{ label: "Entry", className: "border-muted-foreground" }] : []),
             { label: focused ? "Basket liq" : "Est. basket liq", className: "border-warning" },
-            { label: "Isolated liq", className: "border-short", dotted: true },
           ]}
         />
       </div>
@@ -98,8 +94,6 @@ function Charts() {
         const lines: ChartLine[] = [];
         if (leg.basketLiq)
           lines.push({ id: "liq", price: leg.basketLiq, tone: "warning", title: "Est. liq", style: "dashed" });
-        if (leg.isolatedLiq)
-          lines.push({ id: "iso", price: leg.isolatedLiq, tone: "short", title: "Iso liq", style: "dotted" });
         if (leg.tp) lines.push({ id: "tp", price: leg.tp, tone: "long", title: "TP", style: "dotted" });
         if (leg.sl) lines.push({ id: "sl", price: leg.sl, tone: "short", title: "SL", style: "dotted" });
         return { symbol: leg.symbol, lines };

@@ -91,22 +91,24 @@ const CATALOG: Token[] = [
     color: "#97fce4",
     ink: "#0f1a1f",
   },
-  {
-    symbol: "SOL/USDC",
-    name: "Solana demo market",
-    group: "Demo markets",
-    color: "linear-gradient(135deg, #9945ff 0%, #19fb9b 100%)",
-    ink: "#ffffff",
-    logo: "/tokens/sol.png",
-  },
-  {
-    symbol: "ETH/USDC",
-    name: "Ethereum demo market",
-    group: "Demo markets",
-    color: "#627eea",
-    ink: "#ffffff",
-    logo: "/tokens/eth.svg",
-  },
+  // Demo markets (admin-set prices) are hidden so the app lists real price feeds only.
+  // Uncomment to bring them back for a scripted price-move demo.
+  // {
+  //   symbol: "SOL/USDC",
+  //   name: "Solana demo market",
+  //   group: "Demo markets",
+  //   color: "linear-gradient(135deg, #9945ff 0%, #19fb9b 100%)",
+  //   ink: "#ffffff",
+  //   logo: "/tokens/sol.png",
+  // },
+  // {
+  //   symbol: "ETH/USDC",
+  //   name: "Ethereum demo market",
+  //   group: "Demo markets",
+  //   color: "#627eea",
+  //   ink: "#ffffff",
+  //   logo: "/tokens/eth.svg",
+  // },
 ];
 
 const LISTED = new Set(deployment.markets.map((market) => appSymbol(market.symbol)));
