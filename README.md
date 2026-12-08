@@ -61,7 +61,7 @@ flowchart LR
 |------|-------|
 | Network | Solana devnet |
 | Program ID | [`BfFYcHFj4gqVTHU1jApvFNAEAgxHmasBJZ96JSvTE2bZ`](https://explorer.solana.com/address/BfFYcHFj4gqVTHU1jApvFNAEAgxHmasBJZ96JSvTE2bZ?cluster=devnet) |
-| Markets | SOL, ETH, BTC (Pyth prices) and SOL-D, ETH-D (demo markets priced by the admin, shown in the app as SOL/USDC and ETH/USDC) |
+| Markets | SOL, ETH, BTC (Pyth prices) |
 | Collateral | Test USDC from the built-in faucet |
 
 ## Quick start
@@ -178,7 +178,7 @@ cd anchor && yarn add-markets && yarn keeper
 ```
 
 - `yarn add-markets` adds each market from `MARKETS` in `scripts/common.ts` that is not on chain yet, at its current Coinbase price, then rewrites `src/lib/basket/deployment.json`. Re-running it adds nothing twice. Each market costs about 0.0011 SOL of rent.
-- `yarn keeper` then posts a fresh Coinbase price for all of them in one transaction every 15 seconds, besides keeping SOL-D and ETH-D fresh and running liquidations and TP/SL. It skips a market when Coinbase fails, and holds back a move of more than 10% until the next read confirms it. Keep it running: these markets pause 5 minutes after it stops.
+- `yarn keeper` then posts a fresh Coinbase price for all of them in one transaction every 15 seconds, besides keeping the `SOL-D` and `ETH-D` test markets fresh and running liquidations and TP/SL. It skips a market when Coinbase fails, and holds back a move of more than 10% until the next read confirms it. Keep it running: these markets pause 5 minutes after it stops.
 - Commit the new `deployment.json` and redeploy the frontend. The terminal only lists markets that are in that file.
 
 | Keeper variable | Default | Purpose |
@@ -186,16 +186,18 @@ cd anchor && yarn add-markets && yarn keeper
 | `KEEPER_MIRROR` | on | `0` stops copying Coinbase prices |
 | `KEEPER_MIRROR_MS` | `15000` | Time between Coinbase price updates |
 | `KEEPER_MIRROR_MAX_JUMP_BPS` | `1000` | Moves larger than this wait for a second read |
-| `KEEPER_REFRESH_DEMO` | on | `0` stops re-posting SOL-D and ETH-D prices |
+| `KEEPER_REFRESH_DEMO` | on | `0` stops re-posting the `SOL-D` and `ETH-D` test market prices |
 
 ## Demo script
 
-Keep `yarn keeper` running with the admin wallet. It keeps demo prices fresh and performs the liquidation in step 4.
+Run `yarn keeper` in `anchor/` so liquidations and TP/SL are executed.
 
-1. In `/app`, connect a devnet wallet, claim test USDC and open a long basket with $50 in SOL-D and $50 in ETH-D.
-2. `yarn price SOL-D 140`: the SOL-D leg is up 40%, and ETH-D's liquidation price drops to near zero.
-3. `yarn price ETH-D 200`: ETH-D is down 90% and the basket still survives. An isolated position would have been liquidated at −30%.
-4. `yarn price SOL-D 70` and `yarn price ETH-D 1400`: both legs are down 30%, and the keeper liquidates the basket.
+1. In `/app`, connect a devnet wallet and claim test USDC.
+2. Open a long basket with $50 in SOL and $50 in BTC. Each chart shows that leg's basket liquidation price.
+3. Open **Compare** and move the prices to see where isolated margin and the basket are liquidated.
+4. Set take profit and stop loss, close part of one leg, then close the basket and check **History**.
+
+`SOL-D` and `ETH-D` are admin-priced test markets that stay on chain for scripts such as `yarn smoke`. The terminal does not list them.
 
 ## Limitations
 
@@ -203,8 +205,7 @@ This is a hackathon build for devnet. It is unaudited and uses test funds only.
 
 - Two legs per basket, both in the same direction, at fixed 3x leverage.
 - The program rejects prices older than 5 minutes.
-- Pyth's devnet ETH feed (and less often BTC) can stop updating for minutes or hours. Use another market or the demo markets when it does.
-- Demo markets stay tradeable only while the keeper runs; otherwise the terminal shows **Demo price paused**.
+- Pyth's devnet ETH feed (and less often BTC) can stop updating for minutes or hours. Use another market when it does.
 
 **Next:** adjustable 2x to 5x leverage, legs in opposite directions and more markets.
 
