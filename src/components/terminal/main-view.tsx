@@ -103,7 +103,7 @@ function Charts() {
     <div
       className={cn(
         "grid min-h-0 flex-1 gap-px bg-gutter",
-        legs.length > 1 ? "grid-rows-2 2xl:grid-cols-2 2xl:grid-rows-1" : "grid-rows-1",
+        legs.length > 1 ? "grid-rows-2 xl:grid-cols-2 xl:grid-rows-1" : "grid-rows-1",
       )}
     >
       {legs.map((leg, index) => (
